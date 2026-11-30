@@ -1,6 +1,11 @@
+'use client';
+
 import Link from 'next/link';
 import { ArrowUpRight, Building2 } from 'lucide-react';
 import { HeroPanel, type HeroPanelProps } from '@/components/auth/hero-panel';
+import { LanguageToggle } from '@/components/layout/language-toggle';
+import { useLanguage } from '@/contexts/language-context';
+import { authCopy } from '@/lib/i18n/auth';
 import { cn } from '@/lib/utils';
 
 interface AuthLayoutProps {
@@ -31,6 +36,8 @@ export function AuthLayout({
   formClassName,
   containerClassName,
 }: AuthLayoutProps) {
+  const { language } = useLanguage();
+  const copy = authCopy[language];
   const containerWidth = containerClassName || 'max-w-[1240px]';
 
   return (
@@ -64,13 +71,16 @@ export function AuthLayout({
                 </span>
               </Link>
 
-              <Link
-                href="/"
-                className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-background/90 px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-2xs backdrop-blur-xs transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span>Back to site</span>
-                <ArrowUpRight aria-hidden className="size-3" />
-              </Link>
+              <div className="flex items-center gap-2">
+                <LanguageToggle variant="compact" />
+                <Link
+                  href="/"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-background/90 px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-2xs backdrop-blur-xs transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span>{copy.common.back_to_site}</span>
+                  <ArrowUpRight aria-hidden className="size-3" />
+                </Link>
+              </div>
             </div>
 
             {/* Form Container (Vertically centered between top bar and bottom) */}

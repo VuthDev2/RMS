@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { authClient } from '@/lib/auth/client';
+import { useLanguage } from '@/contexts/language-context';
+import { authCopy } from '@/lib/i18n/auth';
 
 type GoogleButtonProps = {
   /** Surfaces failures in the page's existing alert, like the password form does. */
@@ -15,6 +17,8 @@ type GoogleButtonProps = {
  */
 export function GoogleButton({ onError }: GoogleButtonProps) {
   const [isRedirecting, setIsRedirecting] = useState(false);
+  const { language } = useLanguage();
+  const copy = authCopy[language].common;
 
   const handleClick = async () => {
     setIsRedirecting(true);
@@ -27,7 +31,7 @@ export function GoogleButton({ onError }: GoogleButtonProps) {
       });
 
       if (res?.error) {
-        onError?.(res.error.message || 'Unable to sign in with Google');
+        onError?.(res.error.message || copy.google_error);
         setIsRedirecting(false);
         return;
       }
@@ -41,7 +45,7 @@ export function GoogleButton({ onError }: GoogleButtonProps) {
       // Fallback navigation if session was already established
       window.location.href = '/dashboard/meters';
     } catch (err) {
-      onError?.(err instanceof Error ? err.message : 'Unable to reach Google right now.');
+      onError?.(err instanceof Error ? err.message : copy.google_error);
       setIsRedirecting(false);
     }
   };
@@ -58,7 +62,7 @@ export function GoogleButton({ onError }: GoogleButtonProps) {
       {isRedirecting ? (
         <>
           <Loader2 className="size-4.5 animate-spin text-muted-foreground" aria-hidden />
-          <span>Redirecting to Google…</span>
+          <span>{copy.redirecting_google}</span>
         </>
       ) : (
         <>
@@ -80,7 +84,7 @@ export function GoogleButton({ onError }: GoogleButtonProps) {
               fill="#EA4335"
             />
           </svg>
-          <span>Continue with Google</span>
+          <span>{copy.continue_google}</span>
         </>
       )}
     </Button>

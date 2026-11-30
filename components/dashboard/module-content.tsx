@@ -11,6 +11,8 @@ import { useLanguage } from '@/contexts/language-context';
  * a route only downloads the module it actually renders.
  */
 function ModuleSkeleton() {
+  const { t } = useLanguage();
+
   return (
     <div className="space-y-4" aria-busy="true" aria-live="polite">
       <div className="h-9 w-64 animate-pulse rounded-lg bg-muted" />
@@ -25,7 +27,7 @@ function ModuleSkeleton() {
         ))}
       </div>
       <div className="h-72 animate-pulse rounded-2xl border border-border/50 bg-muted/40" />
-      <span className="sr-only">Loading module</span>
+      <span className="sr-only">{t.loading}</span>
     </div>
   );
 }

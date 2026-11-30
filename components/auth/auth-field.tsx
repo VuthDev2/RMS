@@ -5,6 +5,8 @@ import type { LucideIcon } from 'lucide-react';
 import { Eye, EyeOff } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useLanguage } from '@/contexts/language-context';
+import { authCopy } from '@/lib/i18n/auth';
 import { cn } from '@/lib/utils';
 
 type AuthFieldProps = Omit<React.ComponentProps<'input'>, 'id'> & {
@@ -26,6 +28,8 @@ export function AuthField({
 }: AuthFieldProps) {
   const id = useId();
   const hintId = `${id}-hint`;
+  const { language } = useLanguage();
+  const copy = authCopy[language].common;
   const isPassword = type === 'password';
   const [revealed, setRevealed] = useState(false);
 
@@ -66,7 +70,7 @@ export function AuthField({
           <button
             type="button"
             onClick={() => setRevealed((value) => !value)}
-            aria-label={revealed ? 'Hide password' : 'Show password'}
+            aria-label={revealed ? copy.hide_password : copy.show_password}
             aria-pressed={revealed}
             className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground/60 outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >

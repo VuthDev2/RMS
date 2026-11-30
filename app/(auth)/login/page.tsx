@@ -11,6 +11,8 @@ import { AuthAlert } from '@/components/auth/auth-alert';
 import { GoogleButton } from '@/components/auth/google-button';
 import { Divider } from '@/components/auth/divider';
 import { authClient } from '@/lib/auth/client';
+import { useLanguage } from '@/contexts/language-context';
+import { authCopy } from '@/lib/i18n/auth';
 
 export default function LoginPage() {
   return (
@@ -27,6 +29,8 @@ function LoginPageContent() {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const { language } = useLanguage();
+  const copy = authCopy[language];
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,13 +44,13 @@ function LoginPageContent() {
       });
 
       if (authError) {
-        setError(authError.message || 'Invalid email or password');
+        setError(authError.message || copy.login.invalid);
         return;
       }
 
       window.location.href = '/dashboard/meters';
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to sign in right now.');
+      setError(err instanceof Error ? err.message : copy.login.unable);
     } finally {
       setIsLoading(false);
     }
@@ -54,11 +58,11 @@ function LoginPageContent() {
 
   return (
     <AuthLayout
-      title="Welcome back"
-      subtitle="Sign in to your landlord account to continue."
+      title={copy.login.title}
+      subtitle={copy.login.subtitle}
       footer={
         <>
-          New to Dormify? <AuthLink href="/signup">Create landlord account</AuthLink>
+          {copy.login.new_prompt} <AuthLink href="/signup">{copy.login.new_link}</AuthLink>
         </>
       }
     >
@@ -66,51 +70,43 @@ function LoginPageContent() {
         {error ? <AuthAlert variant="error">{error}</AuthAlert> : null}
 
         {searchParams.get('registered') === 'verify' ? (
-          <AuthAlert variant="success">
-            Account created! Please check your email inbox to verify your account, then sign in.
-          </AuthAlert>
+          <AuthAlert variant="success">{copy.login.registered_verify}</AuthAlert>
         ) : null}
 
         {searchParams.get('registered') === 'true' ? (
-          <AuthAlert variant="success">
-            Account created successfully! You can now sign in below.
-          </AuthAlert>
+          <AuthAlert variant="success">{copy.login.registered_ok}</AuthAlert>
         ) : null}
 
         {searchParams.get('logged_out') === 'true' ? (
-          <AuthAlert variant="success">
-            You have been signed out safely.
-          </AuthAlert>
+          <AuthAlert variant="success">{copy.login.logged_out}</AuthAlert>
         ) : null}
 
         {searchParams.get('reset') === 'success' ? (
-          <AuthAlert variant="success">Password updated. Sign in with your new password.</AuthAlert>
+          <AuthAlert variant="success">{copy.login.reset_success}</AuthAlert>
         ) : null}
 
         {searchParams.get('error') === 'auth_callback_failed' ? (
-          <AuthAlert variant="error">
-            We couldn&apos;t complete that sign-in. Please try again.
-          </AuthAlert>
+          <AuthAlert variant="error">{copy.login.callback_failed}</AuthAlert>
         ) : null}
 
         <form onSubmit={handleLogin} className="space-y-3.5">
           <AuthField
-            label="Email"
+            label={copy.common.email}
             icon={Mail}
             type="email"
             autoComplete="email"
-            placeholder="you@example.com"
+            placeholder={copy.common.email_placeholder}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
           />
 
           <AuthField
-            label="Password"
+            label={copy.common.password}
             icon={Lock}
             type="password"
             autoComplete="current-password"
-            placeholder="••••••••"
+            placeholder={copy.common.password_placeholder}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
@@ -119,7 +115,7 @@ function LoginPageContent() {
                 href="/forgot"
                 className="text-xs font-medium text-muted-foreground transition-colors hover:text-primary outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-xs"
               >
-                Forgot password?
+                {copy.login.forgot}
               </Link>
             }
           />
@@ -132,10 +128,10 @@ function LoginPageContent() {
             {isLoading ? (
               <>
                 <Loader2 className="size-4 animate-spin mr-2" />
-                Signing in…
+                {copy.login.submitting}
               </>
             ) : (
-              'Sign in'
+              copy.login.submit
             )}
           </Button>
         </form>
@@ -149,12 +145,15 @@ function LoginPageContent() {
 }
 
 function LoginPageFallback() {
+  const { language } = useLanguage();
+  const copy = authCopy[language];
+
   return (
     <AuthLayout
-      title="Welcome back"
-      subtitle="Sign in to your account to continue."
+      title={copy.login.title}
+      subtitle={copy.login.subtitle}
     >
-      <div className="space-y-4" aria-busy="true" aria-label="Loading sign in form">
+      <div className="space-y-4" aria-busy="true" aria-label={copy.common.loading_form}>
         <div className="h-[60px] animate-pulse rounded-xl bg-muted/60" />
         <div className="h-[60px] animate-pulse rounded-xl bg-muted/60" />
         <div className="h-11 animate-pulse rounded-xl bg-muted/60" />

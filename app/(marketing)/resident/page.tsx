@@ -5,8 +5,16 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Smartphone, Key, Users, Bell, ArrowLeft, Building2, Heart, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useLanguage } from '@/contexts/language-context';
+import { marketingCopy } from '@/lib/i18n/marketing';
+
+const RESIDENT_PAGE_ICONS = [<Key key="key" />, <Heart key="dining" />, <Users key="community" />];
 
 export default function ResidentPage() {
+  const { language } = useLanguage();
+  const copy = marketingCopy[language].pages.resident;
+  const nav = marketingCopy[language].nav;
+
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-primary/10 selection:text-primary">
       <nav className="fixed w-full top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/40">
@@ -19,7 +27,7 @@ export default function ResidentPage() {
           </Link>
           <Link href="/">
             <Button variant="ghost" size="sm" className="gap-2 font-bold text-[10px] uppercase tracking-widest">
-              <ArrowLeft className="w-3 h-3" /> Back to Home
+              <ArrowLeft className="w-3 h-3" /> {nav.back_home}
             </Button>
           </Link>
         </div>
@@ -34,25 +42,21 @@ export default function ResidentPage() {
               className="space-y-10"
             >
               <Badge variant="outline" className="px-4 py-1.5 text-[10px] font-black uppercase tracking-[0.4em] border-primary/20 text-primary">
-                Student Life v2.0
+                {copy.badge}
               </Badge>
               <h1 className="text-6xl md:text-8xl font-bold tracking-tighter leading-[0.9]">
-                Live <br />
-                <span className="text-muted-foreground/30 italic">Empowered.</span>
+                {copy.title_a} <br />
+                <span className="text-muted-foreground/30 italic">{copy.title_b}</span>
               </h1>
               <p className="text-xl text-muted-foreground font-medium leading-relaxed max-w-lg border-l-2 border-primary pl-6">
-                Your entire rental experience in the palm of your hand. From digital keys to community events, Dormify makes tenant life seamless.
+                {copy.desc}
               </p>
 
               <div className="grid gap-6 pt-4">
-                {[
-                  { title: "Digital Key Access", icon: <Key />, desc: "Unlock your room and building with a secure, encrypted NFC token on your phone." },
-                  { title: "Campus Dining", icon: <Heart />, desc: "Track meal credits, view menus, and get nutritional data in real-time." },
-                  { title: "Community Hub", icon: <Users />, desc: "Stay connected with campus events and direct messaging with staff." }
-                ].map((item, i) => (
+                {copy.features.map((item, i) => (
                   <div key={i} className="flex gap-6 items-start">
                     <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center shrink-0">
-                      {item.icon}
+                      {RESIDENT_PAGE_ICONS[i]}
                     </div>
                     <div>
                       <h4 className="font-bold text-lg">{item.title}</h4>
@@ -77,17 +81,17 @@ export default function ResidentPage() {
                         <Bell className="w-5 h-5 text-muted-foreground" />
                      </div>
                      <div className="space-y-2">
-                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Resident Portal</p>
-                        <h5 className="text-2xl font-black">Hi, Alex.</h5>
+                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">{copy.portal_label}</p>
+                        <h5 className="text-2xl font-black">{copy.hi}</h5>
                      </div>
                      <div className="bg-primary p-6 rounded-[2rem] text-white space-y-6 shadow-xl shadow-primary/20">
                         <div className="flex justify-between">
                            <Key className="w-6 h-6" />
                            <Zap className="w-6 h-6 opacity-50" />
                         </div>
-                        <p className="text-sm font-bold">Room 402 Active</p>
+                        <p className="text-sm font-bold">{copy.room_active}</p>
                         <Button className="w-full bg-white text-primary font-black rounded-2xl h-12 text-[10px] uppercase tracking-widest">
-                           Hold to Entry
+                           {copy.hold}
                         </Button>
                      </div>
                      <div className="space-y-4">
@@ -113,20 +117,20 @@ export default function ResidentPage() {
 
       <section className="py-32 bg-muted/20 border-y border-border">
          <div className="max-w-7xl mx-auto px-6 text-center space-y-12">
-            <h2 className="text-4xl md:text-6xl font-bold tracking-tighter">Download the Native App.</h2>
+            <h2 className="text-4xl md:text-6xl font-bold tracking-tighter">{copy.download_title}</h2>
             <div className="flex flex-wrap justify-center gap-6">
                <div className="h-16 px-10 rounded-2xl border border-border bg-card flex items-center gap-4 hover:border-primary transition-all cursor-pointer">
                   <Smartphone className="w-6 h-6" />
                   <div className="text-left">
-                     <p className="text-[10px] font-black uppercase text-muted-foreground">Download on</p>
-                     <p className="text-lg font-bold tracking-tight leading-none">App Store</p>
+                     <p className="text-[10px] font-black uppercase text-muted-foreground">{copy.download_on}</p>
+                     <p className="text-lg font-bold tracking-tight leading-none">{copy.app_store}</p>
                   </div>
                </div>
                <div className="h-16 px-10 rounded-2xl border border-border bg-card flex items-center gap-4 hover:border-primary transition-all cursor-pointer">
                   <Smartphone className="w-6 h-6 rotate-180" />
                   <div className="text-left">
-                     <p className="text-[10px] font-black uppercase text-muted-foreground">Get it on</p>
-                     <p className="text-lg font-bold tracking-tight leading-none">Google Play</p>
+                     <p className="text-[10px] font-black uppercase text-muted-foreground">{copy.get_it_on}</p>
+                     <p className="text-lg font-bold tracking-tight leading-none">{copy.google_play}</p>
                   </div>
                </div>
             </div>

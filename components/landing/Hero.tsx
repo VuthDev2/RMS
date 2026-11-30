@@ -8,10 +8,14 @@ import { ArrowRight, Home, Zap, Play } from 'lucide-react';
 import { TypingHeadline } from './Typography';
 import { DriftingElement } from './DriftingElement';
 import { useModal } from '@/contexts/modal-context';
+import { useLanguage } from '@/contexts/language-context';
+import { marketingCopy } from '@/lib/i18n/marketing';
 
 
 export const Hero = () => {
   const { openModal } = useModal();
+  const { language } = useLanguage();
+  const copy = marketingCopy[language];
   const containerRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isPlayingDemo, setIsPlayingDemo] = useState(false);
@@ -130,7 +134,7 @@ export const Hero = () => {
       >
         <img 
           src="/hero-bg.jpg" 
-          alt="Modern Rental Property"
+          alt={copy.hero.image_alt}
           className="w-full h-full object-cover blur-[3px]"
         />
         <div className="absolute inset-0 bg-black/50 dark:bg-black/70 backdrop-blur-[2px]" />
@@ -154,14 +158,14 @@ export const Hero = () => {
       >
         <div className="space-y-8">
           <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold tracking-tight text-white leading-[1.1]">
-            Dormify Service <br />
+            {copy.hero.title_a} <br />
             <span className="text-primary italic">
-              <TypingHeadline text="Management." />
+              <TypingHeadline text={copy.hero.typed} />
             </span>
           </h1>
           
           <p className="text-lg md:text-xl text-white/80 leading-relaxed max-w-2xl mx-auto font-medium text-balance">
-            A unified operating system for modern housing, dining, laundry, and maintenance services. Engineered for excellence.
+            {copy.hero.subtitle}
           </p>
           
           <div className="flex flex-col sm:flex-row gap-5 justify-center pt-8">
@@ -172,7 +176,7 @@ export const Hero = () => {
                 asChild
               >
                 <Link href="/signup">
-                  Get Started <ArrowRight className="ml-2 w-5 h-5" />
+                  {copy.hero.cta_start} <ArrowRight className="ml-2 w-5 h-5" />
                 </Link>
               </Button>
             </motion.div>
@@ -184,7 +188,7 @@ export const Hero = () => {
                 variant="outline" 
                 className="h-16 px-10 rounded-full border-white/20 text-white bg-white/5 backdrop-blur-md hover:bg-white/10 text-base font-bold transition-all shadow-xl"
               >
-                <Play className="mr-2 w-5 h-5 fill-primary" /> View Demo
+                <Play className="mr-2 w-5 h-5 fill-primary" /> {copy.hero.cta_demo}
               </Button>
             </motion.div>
           </div>

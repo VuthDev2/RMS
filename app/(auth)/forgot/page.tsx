@@ -7,12 +7,16 @@ import { AuthLayout, AuthLink } from '@/components/auth/auth-layout';
 import { AuthField } from '@/components/auth/auth-field';
 import { AuthAlert } from '@/components/auth/auth-alert';
 import { createClient } from '@/lib/supabase/client';
+import { useLanguage } from '@/contexts/language-context';
+import { authCopy } from '@/lib/i18n/auth';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSent, setIsSent] = useState(false);
   const [error, setError] = useState('');
+  const { language } = useLanguage();
+  const copy = authCopy[language];
 
   const handleSendReset = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,7 +33,7 @@ export default function ForgotPasswordPage() {
         setIsSent(true);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to send a reset link right now.');
+      setError(err instanceof Error ? err.message : copy.forgot.unable);
     } finally {
       setIsLoading(false);
     }
@@ -37,12 +41,12 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthLayout
-      title="Reset password"
-      subtitle="Enter the email associated with your account and we will send you a reset link."
+      title={copy.forgot.title}
+      subtitle={copy.forgot.subtitle}
       footer={
         <div className="flex items-center justify-center gap-1.5">
           <ArrowLeft className="size-3 text-muted-foreground" />
-          <AuthLink href="/login">Back to sign in</AuthLink>
+          <AuthLink href="/login">{copy.forgot.back_to_sign_in}</AuthLink>
         </div>
       }
     >
@@ -51,17 +55,17 @@ export default function ForgotPasswordPage() {
 
         {isSent ? (
           <AuthAlert variant="success">
-            Reset link sent — check your inbox for {email || 'your email address'}.
+            {copy.forgot.sent} {email || copy.forgot.your_email}.
           </AuthAlert>
         ) : null}
 
         <form onSubmit={handleSendReset} className="space-y-3.5">
           <AuthField
-            label="Email address"
+            label={copy.common.email_address}
             icon={Mail}
             type="email"
             autoComplete="email"
-            placeholder="you@example.com"
+            placeholder={copy.common.email_placeholder}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -75,12 +79,12 @@ export default function ForgotPasswordPage() {
             {isLoading ? (
               <>
                 <Loader2 className="size-4 animate-spin mr-2" />
-                Sending link…
+                {copy.forgot.sending}
               </>
             ) : isSent ? (
-              'Resend reset link'
+              copy.forgot.resend
             ) : (
-              'Send reset link'
+              copy.forgot.submit
             )}
           </Button>
         </form>

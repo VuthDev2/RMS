@@ -11,16 +11,21 @@ import { Navigation } from '@/components/landing/Navigation';
 import { Hero } from '@/components/landing/Hero';
 import { ScrollRevealText } from '@/components/landing/animations';
 import {
-  STATS, SERVICES, INSTITUTIONAL_FEATURES, DINING_FEATURES,
-  RESIDENT_FEATURES, PRICING_PLANS, FAQ_ITEMS, ANIMATION_VARIANTS
+  SERVICE_VISUALS, INSTITUTIONAL_ICONS, DINING_ICONS, RESIDENT_ICONS, ANIMATION_VARIANTS
 } from '@/components/landing/constants';
 import { Footer } from '@/components/landing/Footer';
 import { useModal } from '@/contexts/modal-context';
+import { useLanguage } from '@/contexts/language-context';
+import { marketingCopy } from '@/lib/i18n/marketing';
 import { PropertiesContent, FinanceContent, SettingsContent, StaffContent } from '@/components/modals/modal-contents';
+
+const PLAN_NAMES = ['Normal', 'Pro', 'Premium'];
 
 export default function LandingPage() {
   const { scrollYProgress: pageScroll } = useScroll();
   const { openModal } = useModal();
+  const { language } = useLanguage();
+  const copy = marketingCopy[language];
 
   const fadeInUp = ANIMATION_VARIANTS.fadeInUp;
   const staggerContainer = ANIMATION_VARIANTS.staggerContainer;
@@ -40,7 +45,7 @@ export default function LandingPage() {
       <section className="relative py-10 bg-muted/20 border-y border-border/50">
         <div className="max-w-4xl mx-auto px-6">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-8">
-            {STATS.map((stat, i) => (
+            {copy.stats.map((stat, i) => (
               <motion.div 
                 key={i}
                 initial={{ opacity: 0, y: 5 }}
@@ -72,29 +77,31 @@ export default function LandingPage() {
             className="text-center mb-20 space-y-6"
           >
             <h2 className="text-5xl md:text-7xl font-bold tracking-tighter text-foreground">
-              Core Services
+              {copy.services.heading}
             </h2>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto font-medium">
-              Everything you need to manage modern rental properties in one unified platform
+              {copy.services.subtitle}
             </p>
           </motion.div>
 
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {SERVICES.map((service, idx) => (
+            {copy.services.items.map((service, idx) => {
+              const visual = SERVICE_VISUALS[idx];
+              return (
               <motion.div
-                key={service.id}
+                key={service.title}
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: false }}
                 transition={{ delay: idx * 0.1, duration: 0.6 }}
               >
                 <Card className="h-full p-8 hover:shadow-xl transition-all duration-300 border-border hover:border-primary/50 group cursor-pointer bg-card/50 backdrop-blur">
-                  <div className={`w-16 h-16 rounded-2xl mb-6 flex items-center justify-center ${service.iconBg} group-hover:scale-110 transition-transform`}>
-                    <service.icon className={`w-8 h-8 ${service.iconColor}`} />
+                  <div className={`w-16 h-16 rounded-2xl mb-6 flex items-center justify-center ${visual.iconBg} group-hover:scale-110 transition-transform`}>
+                    <visual.icon className={`w-8 h-8 ${visual.iconColor}`} />
                   </div>
                   
                   <div className="space-y-3">
-                    <p className="text-sm font-black text-primary uppercase tracking-widest">{service.id}</p>
+                    <p className="text-sm font-black text-primary uppercase tracking-widest">{`0${idx + 1}`}</p>
                     <h3 className="text-2xl font-bold tracking-tight text-foreground">{service.title}</h3>
                     <p className="text-sm text-muted-foreground leading-relaxed">{service.desc}</p>
                   </div>
@@ -104,7 +111,8 @@ export default function LandingPage() {
                   </div>
                 </Card>
               </motion.div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>
@@ -121,28 +129,31 @@ export default function LandingPage() {
               className="space-y-12"
             >
               <ScrollRevealText className="space-y-6">
-                <span className="text-[10px] font-black uppercase tracking-[0.4em] text-primary">Portfolio Operations</span>
+                <span className="text-[10px] font-black uppercase tracking-[0.4em] text-primary">{copy.institutional.eyebrow}</span>
                 <h2 className="text-5xl md:text-7xl font-bold tracking-tighter text-foreground leading-[0.95]">
-                  Institutional <br />
-                  <span className="text-muted-foreground/30">Operations.</span>
+                  {copy.institutional.title_a} <br />
+                  <span className="text-muted-foreground/30">{copy.institutional.title_b}</span>
                 </h2>
                 <p className="text-lg text-muted-foreground font-medium leading-relaxed max-w-lg border-l-2 border-primary pl-6">
-                  Dormify provides owners and investors with a high-fidelity operating system. Transform complex property data into actionable yield with our management suite.
+                  {copy.institutional.desc}
                 </p>
               </ScrollRevealText>
 
               <div className="grid gap-8">
-                {INSTITUTIONAL_FEATURES.map((item, i) => (
+                {copy.institutional.features.map((item, i) => {
+                  const Icon = INSTITUTIONAL_ICONS[i];
+                  return (
                   <motion.div key={i} variants={fadeInUp} className="flex gap-6 group">
                     <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center text-foreground group-hover:bg-primary group-hover:text-white transition-all duration-300 shrink-0">
-                      <item.icon className="w-5 h-5" />
+                      <Icon className="w-5 h-5" />
                     </div>
                     <div className="space-y-1">
                       <h4 className="text-lg font-black tracking-tight">{item.title}</h4>
                       <p className="text-sm text-muted-foreground font-medium leading-relaxed">{item.desc}</p>
                     </div>
                   </motion.div>
-                ))}
+                  );
+                })}
               </div>
 
               <motion.div variants={fadeInUp}>
@@ -151,12 +162,12 @@ export default function LandingPage() {
                   className="h-14 px-8 rounded-none bg-foreground text-background font-black hover:bg-foreground/90 transition-all uppercase text-[11px] tracking-widest"
                   onClick={() => openModal({
                     id: 'audit',
-                    title: 'Portfolio Audit Request',
+                    title: copy.institutional.cta,
                     component: <PropertiesContent />,
                     size: 'xl'
                   })}
                 >
-                  Requests Portfolio Audits
+                  {copy.institutional.cta}
                 </Button>
               </motion.div>
             </motion.div>
@@ -182,7 +193,7 @@ export default function LandingPage() {
 
                   <div className="absolute inset-0 flex items-end justify-end p-6 pointer-events-none">
                     <span className="rounded-full bg-background/80 backdrop-blur-md border border-border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                      Illustrative preview
+                      {copy.institutional.preview}
                     </span>
                   </div>
                 </div>
@@ -209,11 +220,11 @@ export default function LandingPage() {
             className="space-y-6"
           >
             <h2 className="text-4xl md:text-6xl font-bold tracking-tight leading-tight text-white">
-              One Platform. <br />
-              <span className="text-primary italic">Absolute Control.</span>
+              {copy.control.title_a} <br />
+              <span className="text-primary italic">{copy.control.title_b}</span>
             </h2>
             <p className="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto font-medium text-balance">
-              Experience the future of rental property management. A seamless blend of housing, dining, and operations in a single, powerful interface.
+              {copy.control.desc}
             </p>
           </motion.div>
 
@@ -227,7 +238,7 @@ export default function LandingPage() {
             <div className="relative rounded-2xl md:rounded-[2rem] overflow-hidden border border-white/10 shadow-[0_32px_64px_-16px_rgba(0,0,0,0.6)] bg-slate-900">
               <img 
                 src="/dashboard-overview.jpg" 
-                alt="Dormify Institutional Dashboard Overview" 
+                alt={copy.cta.image_alt} 
                 className="w-full h-auto transition-transform duration-700 group-hover:scale-[1.02]"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/40 via-transparent to-transparent pointer-events-none" />
@@ -253,12 +264,12 @@ export default function LandingPage() {
               className="rounded-full px-10 h-14 font-bold bg-white text-black hover:bg-slate-200 transition-all hover:scale-105"
               onClick={() => openModal({
                 id: 'ecosystem',
-                title: 'Platform Ecosystem',
+                title: copy.control.title_b,
                 component: <PropertiesContent />,
                 size: 'full'
               })}
             >
-              Explore the Ecosystem
+              {copy.control.cta}
             </Button>
           </motion.div>
         </div>
@@ -277,7 +288,7 @@ export default function LandingPage() {
               <div className="rounded-[2.5rem] overflow-hidden shadow-2xl border-8 border-card">
                 <img 
                   src="/dining-hall.jpg" 
-                  alt="Dining Hall"
+                  alt={copy.dining.image_alt}
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -291,23 +302,26 @@ export default function LandingPage() {
               className="space-y-10"
             >
               <ScrollRevealText className="space-y-4">
-                <Badge className="bg-orange-100 text-orange-600 border-none px-4 py-1 text-[10px] font-bold uppercase tracking-widest">Culinary Tech</Badge>
-                <h3 className="text-3xl md:text-5xl font-bold tracking-tight">Nutrition and dining, perfected.</h3>
-                <p className="text-muted-foreground font-medium leading-relaxed">Beyond basic meal plans. A comprehensive culinary ecosystem that tracks nutrition and empowers choice.</p>
+                <Badge className="bg-orange-100 text-orange-600 border-none px-4 py-1 text-[10px] font-bold uppercase tracking-widest">{copy.dining.eyebrow}</Badge>
+                <h3 className="text-3xl md:text-5xl font-bold tracking-tight">{copy.dining.title}</h3>
+                <p className="text-muted-foreground font-medium leading-relaxed">{copy.dining.desc}</p>
               </ScrollRevealText>
 
               <div className="grid gap-6">
-                {DINING_FEATURES.map((item, i) => (
+                {copy.dining.features.map((item, i) => {
+                  const Icon = DINING_ICONS[i];
+                  return (
                   <motion.div key={i} variants={fadeInUp} className="flex gap-4 p-4 rounded-2xl hover:bg-card transition-colors">
                     <div className="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
-                      <item.icon className="w-5 h-5" />
+                      <Icon className="w-5 h-5" />
                     </div>
                     <div>
                       <h4 className="font-bold mb-1">{item.title}</h4>
                       <p className="text-sm text-muted-foreground leading-relaxed">{item.desc}</p>
                     </div>
                   </motion.div>
-                ))}
+                  );
+                })}
               </div>
             </motion.div>
           </div>
@@ -340,45 +354,45 @@ export default function LandingPage() {
                    </div>
                    
                    <div className="space-y-1">
-                      <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Welcome Back,</p>
-                      <h5 className="text-xl font-black tracking-tight">Resident</h5>
+                      <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">{copy.resident.phone.welcome}</p>
+                      <h5 className="text-xl font-black tracking-tight">{copy.resident.phone.name}</h5>
                    </div>
 
                    <div className="bg-primary p-5 rounded-2xl text-white space-y-4 shadow-lg shadow-primary/20">
                       <div className="flex justify-between items-start">
-                         <p className="text-[10px] font-black uppercase opacity-60">Digital Key</p>
+                         <p className="text-[10px] font-black uppercase opacity-60">{copy.resident.phone.digital_key}</p>
                          <Shield className="w-4 h-4 opacity-60" />
                       </div>
-                      <p className="text-sm font-bold">Room 402</p>
+                      <p className="text-sm font-bold">{copy.resident.phone.room}</p>
                       <Button 
                         size="sm" 
                         className="w-full bg-white text-primary font-black text-[10px] uppercase tracking-widest h-10 rounded-xl"
                         onClick={() => openModal({
                           id: 'digital-key',
-                          title: 'Digital Key System',
+                          title: copy.resident.phone.digital_key,
                           component: <SettingsContent />,
                           size: 'sm'
                         })}
                       >
-                         Hold to Unlock
+                         {copy.resident.phone.unlock}
                       </Button>
                    </div>
 
                    <div className="grid grid-cols-2 gap-3">
                       <div className="bg-muted/50 p-4 rounded-2xl border border-border/50">
                          <Utensils className="w-4 h-4 text-orange-500 mb-2" />
-                         <p className="text-[9px] font-black text-muted-foreground uppercase">Meals</p>
-                         <p className="text-sm font-black">Plan active</p>
+                         <p className="text-[9px] font-black text-muted-foreground uppercase">{copy.resident.phone.meals}</p>
+                         <p className="text-sm font-black">{copy.resident.phone.plan_active}</p>
                       </div>
                       <div className="bg-muted/50 p-4 rounded-2xl border border-border/50">
                          <Waves className="w-4 h-4 text-cyan-500 mb-2" />
-                         <p className="text-[9px] font-black text-muted-foreground uppercase">Laundry</p>
-                         <p className="text-sm font-black">Live status</p>
+                         <p className="text-[9px] font-black text-muted-foreground uppercase">{copy.resident.phone.laundry}</p>
+                         <p className="text-sm font-black">{copy.resident.phone.live_status}</p>
                       </div>
                    </div>
 
                    <div className="space-y-3">
-                      <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Campus Feed</p>
+                      <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">{copy.resident.phone.feed}</p>
                       <div className="h-24 rounded-2xl border border-border p-3 flex gap-3 bg-muted/20">
                          <div className="w-10 h-10 rounded-lg bg-muted shrink-0" />
                          <div className="space-y-2 py-1 flex-1">
@@ -400,28 +414,31 @@ export default function LandingPage() {
               className="space-y-12 order-1 lg:order-2"
             >
               <ScrollRevealText className="space-y-6">
-                <span className="text-[10px] font-black uppercase tracking-[0.4em] text-primary">Resident Ecosystem</span>
+                <span className="text-[10px] font-black uppercase tracking-[0.4em] text-primary">{copy.resident.eyebrow}</span>
                 <h2 className="text-5xl md:text-7xl font-bold tracking-tighter text-foreground leading-[0.95]">
-                  Mobile <br />
-                  <span className="text-muted-foreground/30">Empowerment.</span>
+                  {copy.resident.title_a} <br />
+                  <span className="text-muted-foreground/30">{copy.resident.title_b}</span>
                 </h2>
                 <p className="text-lg text-muted-foreground font-medium leading-relaxed max-w-lg border-l-2 border-primary pl-6">
-                  Provide your residents with a native mobile experience that simplifies campus life. Everything from building access to meal hall tracking is one tap away.
+                  {copy.resident.desc}
                 </p>
               </ScrollRevealText>
 
               <div className="grid gap-8">
-                {RESIDENT_FEATURES.map((item, i) => (
+                {copy.resident.features.map((item, i) => {
+                  const Icon = RESIDENT_ICONS[i];
+                  return (
                   <motion.div key={i} variants={fadeInUp} className="flex gap-6 group">
                     <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center text-foreground group-hover:bg-primary group-hover:text-white transition-all duration-300 shrink-0">
-                      <item.icon className="w-5 h-5" />
+                      <Icon className="w-5 h-5" />
                     </div>
                     <div className="space-y-1">
                       <h4 className="text-lg font-black tracking-tight">{item.title}</h4>
                       <p className="text-sm text-muted-foreground font-medium leading-relaxed">{item.desc}</p>
                     </div>
                   </motion.div>
-                ))}
+                  );
+                })}
               </div>
             </motion.div>
 
@@ -433,14 +450,14 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto px-6 relative z-10">
           <ScrollRevealText className="text-center mb-24">
             <Badge variant="outline" className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.3em] border-primary/20 text-primary mb-6">
-              Investment Tiers
+              {copy.pricing.eyebrow}
             </Badge>
             <h3 className="text-5xl md:text-7xl font-bold tracking-tighter mb-6">
-              Scaled <br />
-              <span className="text-muted-foreground/30 italic">Perfectly.</span>
+              {copy.pricing.title_a} <br />
+              <span className="text-muted-foreground/30 italic">{copy.pricing.title_b}</span>
             </h3>
             <p className="text-lg text-muted-foreground font-medium max-w-xl mx-auto">
-              Institutional-grade management tools tailored to your portfolio size. Choose the engine that drives your growth.
+              {copy.pricing.desc}
             </p>
           </ScrollRevealText>
 
@@ -451,24 +468,26 @@ export default function LandingPage() {
             variants={staggerContainer}
             className="grid md:grid-cols-3 gap-6 max-w-6xl mx-auto"
           >
-            {PRICING_PLANS.map((plan, i) => (
+            {copy.pricing.plans.map((plan, i) => {
+              const highlighted = i === 1;
+              return (
               <motion.div key={i} variants={fadeInUp} className="relative group">
                 <Card className={`h-full p-8 rounded-[2.5rem] border transition-all duration-500 flex flex-col ${
-                  plan.highlighted 
+                  highlighted
                     ? 'border-primary bg-primary/5 shadow-2xl ring-1 ring-primary/10' 
                     : 'border-border bg-card hover:border-primary/20 hover:shadow-xl'
                 }`}>
-                  {plan.highlighted && (
+                  {highlighted && (
                     <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-primary text-primary-foreground text-[8px] font-black px-4 py-1.5 rounded-full uppercase tracking-widest shadow-md">
-                      Recommended
+                      {copy.pricing.recommended}
                     </div>
                   )}
                   
                   <div className="mb-8">
-                    <h4 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] mb-3">{plan.name}</h4>
+                    <h4 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] mb-3">{PLAN_NAMES[i]}</h4>
                     <div className="flex items-baseline gap-1 mb-3">
                       <span className="text-5xl font-bold tracking-tighter">${plan.price}</span>
-                      <span className="text-muted-foreground text-[9px] font-black uppercase tracking-widest">/mo</span>
+                      <span className="text-muted-foreground text-[9px] font-black uppercase tracking-widest">{copy.pricing.per_month}</span>
                     </div>
                     <p className="text-xs text-muted-foreground font-medium leading-relaxed">{plan.desc}</p>
                   </div>
@@ -476,7 +495,7 @@ export default function LandingPage() {
                   <ul className="space-y-4 mb-10 flex-1">
                     {plan.features.map((f, j) => (
                       <li key={j} className="flex items-center gap-3 text-[13px] font-medium text-foreground/70 group-hover:text-foreground transition-colors">
-                        <div className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${plan.highlighted ? 'bg-primary/20 text-primary' : 'bg-muted text-muted-foreground'}`}>
+                        <div className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${highlighted ? 'bg-primary/20 text-primary' : 'bg-muted text-muted-foreground'}`}>
                           <Check className="w-2.5 h-2.5" strokeWidth={3} />
                         </div>
                         {f}
@@ -486,13 +505,13 @@ export default function LandingPage() {
 
                   <Button 
                     className={`w-full h-14 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] transition-all ${
-                      plan.highlighted 
+                      highlighted
                         ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/20 hover:scale-[1.02]' 
                         : 'bg-foreground text-background hover:bg-foreground/90'
                     }`}
                     onClick={() => openModal({
-                      id: `plan-${plan.name}`,
-                      title: `${plan.name} Tier Enrollment`,
+                      id: `plan-${PLAN_NAMES[i]}`,
+                      title: `${PLAN_NAMES[i]} Tier Enrollment`,
                       component: <FinanceContent />,
                       size: 'lg'
                     })}
@@ -501,7 +520,8 @@ export default function LandingPage() {
                   </Button>
                 </Card>
               </motion.div>
-            ))}
+              );
+            })}
           </motion.div>
         </div>
         
@@ -516,7 +536,7 @@ export default function LandingPage() {
             viewport={{ once: false }}
             className="text-3xl font-bold text-center mb-16"
           >
-            Questions?
+            {copy.faq.heading}
           </motion.h2>
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -525,7 +545,7 @@ export default function LandingPage() {
             transition={{ delay: 0.2 }}
           >
             <Accordion type="single" collapsible className="space-y-4">
-              {FAQ_ITEMS.map((item, i) => (
+              {copy.faq.items.map((item, i) => (
                 <AccordionItem key={i} value={`item-${i}`} className="bg-muted/30 border-none rounded-2xl px-6">
                   <AccordionTrigger className="font-bold py-6 hover:no-underline">{item.q}</AccordionTrigger>
                   <AccordionContent className="text-muted-foreground pb-6 leading-relaxed">{item.a}</AccordionContent>
@@ -551,11 +571,11 @@ export default function LandingPage() {
             <div className="relative z-10 max-w-3xl mx-auto space-y-10">
               <div className="space-y-6">
                 <h2 className="text-5xl md:text-7xl font-bold tracking-tighter leading-[1.1]">
-                  Ready to <br />
-                  <span className="text-primary italic">Evolve?</span>
+                  {copy.cta.title_a} <br />
+                  <span className="text-primary italic">{copy.cta.title_b}</span>
                 </h2>
                 <p className="text-lg md:text-xl text-slate-400 font-medium leading-relaxed max-w-xl mx-auto">
-                  Join the institutions scaling their property portfolios with the Dormify operating system. Excellence is standard.
+                  {copy.cta.desc}
                 </p>
               </div>
 
@@ -566,7 +586,7 @@ export default function LandingPage() {
                     className="h-16 px-10 rounded-2xl bg-primary text-primary-foreground font-bold text-base shadow-xl shadow-primary/20 transition-all"
                     asChild
                   >
-                    <Link href="/signup">Get Started Now</Link>
+                    <Link href="/signup">{copy.cta.start}</Link>
                   </Button>
                 </motion.div>
                 <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
@@ -576,12 +596,12 @@ export default function LandingPage() {
                     className="h-16 px-10 rounded-2xl border-white/10 text-white bg-white/5 backdrop-blur-md hover:bg-white/10 font-bold text-base transition-all"
                     onClick={() => openModal({
                       id: 'contact',
-                      title: 'Contact Sales',
+                      title: copy.cta.sales,
                       component: <StaffContent />,
                       size: 'md'
                     })}
                   >
-                    Contact Sales
+                    {copy.cta.sales}
                   </Button>
                 </motion.div>
               </div>

@@ -5,10 +5,14 @@ import { Button } from '@/components/ui/button';
 import { Loader2, ShieldCheck } from 'lucide-react';
 import { AuthLayout, AuthLink } from '@/components/auth/auth-layout';
 import { AuthField } from '@/components/auth/auth-field';
+import { useLanguage } from '@/contexts/language-context';
+import { authCopy } from '@/lib/i18n/auth';
 
 export default function VerifyPage() {
   const [code, setCode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const { language } = useLanguage();
+  const copy = authCopy[language];
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,17 +25,17 @@ export default function VerifyPage() {
 
   return (
     <AuthLayout
-      title="Enter verification code"
-      subtitle="We sent a 6-digit confirmation code to your email. It expires in 10 minutes."
+      title={copy.verify.title}
+      subtitle={copy.verify.subtitle}
       footer={
         <>
-          Didn&apos;t receive a code? <AuthLink href="/forgot">Send it again</AuthLink>
+          {copy.verify.no_code} <AuthLink href="/forgot">{copy.verify.send_again}</AuthLink>
         </>
       }
     >
       <form onSubmit={handleVerify} className="space-y-4">
         <AuthField
-          label="6-Digit code"
+          label={copy.common.code}
           icon={ShieldCheck}
           type="text"
           inputMode="numeric"
@@ -41,7 +45,7 @@ export default function VerifyPage() {
           value={code}
           onChange={(e) => setCode(e.target.value)}
           className="font-mono text-base tracking-[0.4em] text-center"
-          hint="Enter the 6-digit number without hyphens or spaces."
+          hint={copy.verify.hint}
           required
         />
 
@@ -53,10 +57,10 @@ export default function VerifyPage() {
           {isLoading ? (
             <>
               <Loader2 className="size-4 animate-spin mr-2" />
-              Verifying code…
+              {copy.verify.submitting}
             </>
           ) : (
-            'Verify code'
+            copy.verify.submit
           )}
         </Button>
       </form>

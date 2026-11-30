@@ -1400,7 +1400,7 @@ Thank you!`;
                   <button
                     onClick={() => copyAccountNumber(propertyInfo.abaAccountNumber)}
                     className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                    title="Copy Account Number"
+                    title={t.copy_account_number}
                   >
                     {copiedAccount ? (
                       <Check className="size-3 text-emerald-600" />

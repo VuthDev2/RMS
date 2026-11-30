@@ -383,10 +383,10 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
                   <Users className="w-7 h-7" />
                 </div>
                 <div className="space-y-1">
-                  <h4 className="text-lg font-bold text-foreground">No results found</h4>
-                  <p className="text-xs text-muted-foreground/60 max-w-sm">No residents match your current search or filters.</p>
+                  <h4 className="text-lg font-bold text-foreground">{t.no_results}</h4>
+                  <p className="text-xs text-muted-foreground/60 max-w-sm">{t.no_residents_match}</p>
                 </div>
-                <Button variant="outline" size="sm" onClick={() => { setSearchTerm(''); setSelectedStatus('all'); setSelectedFloor('all'); }} className="rounded-xl px-6 font-bold text-[10px] uppercase tracking-wider">Reset Filters</Button>
+                <Button variant="outline" size="sm" onClick={() => { setSearchTerm(''); setSelectedStatus('all'); setSelectedFloor('all'); }} className="rounded-xl px-6 font-bold text-[10px] uppercase tracking-wider">{t.reset_filters}</Button>
               </Card>
             </motion.div>
           ) : (

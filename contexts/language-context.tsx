@@ -31,6 +31,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Keep the document language in sync so screen readers, spell-checkers and
+  // the browser's font fallback match the copy actually being rendered.
+  useEffect(() => {
+    document.documentElement.lang = language === 'kh' ? 'km' : 'en';
+  }, [language]);
+
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);
     try {

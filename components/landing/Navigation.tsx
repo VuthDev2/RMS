@@ -7,12 +7,17 @@ import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { motion, AnimatePresence, useScroll } from 'framer-motion';
 import { useState } from 'react';
 import { useModal } from '@/contexts/modal-context';
+import { useLanguage } from '@/contexts/language-context';
+import { marketingCopy } from '@/lib/i18n/marketing';
+import { LanguageToggle } from '@/components/layout/language-toggle';
 
 
 export const Navigation = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { scrollYProgress: pageScroll } = useScroll();
   const { openModal } = useModal();
+  const { language } = useLanguage();
+  const copy = marketingCopy[language].nav;
 
   return (
     <>
@@ -33,27 +38,28 @@ export const Navigation = () => {
           </div>
           
           <div className="hidden md:flex justify-center items-center gap-8 text-[12px] font-bold text-muted-foreground uppercase tracking-[0.2em]">
-            <Link href="/ecosystem" className="hover:text-primary transition-colors">Ecosystem</Link>
-            <Link href="/institutional" className="hover:text-primary transition-colors">Institutional</Link>
-            <Link href="/resident" className="hover:text-primary transition-colors">Resident</Link>
-            <Link href="/#pricing" className="hover:text-primary transition-colors">Pricing</Link>
+            <Link href="/ecosystem" className="hover:text-primary transition-colors">{copy.ecosystem}</Link>
+            <Link href="/institutional" className="hover:text-primary transition-colors">{copy.institutional}</Link>
+            <Link href="/resident" className="hover:text-primary transition-colors">{copy.resident}</Link>
+            <Link href="/#pricing" className="hover:text-primary transition-colors">{copy.pricing}</Link>
           </div>
 
           <div className="flex items-center justify-end gap-4">
             <ThemeToggle />
-            <Link href="/login" className="text-sm font-medium text-muted-foreground hover:text-primary hidden sm:block">Log in</Link>
+            <LanguageToggle variant="compact" />
+            <Link href="/login" className="text-sm font-medium text-muted-foreground hover:text-primary hidden sm:block">{copy.login}</Link>
             <Button 
               size="sm" 
               className="rounded-full px-5 font-semibold"
               asChild
             >
-              <Link href="/signup">Get Started</Link>
+              <Link href="/signup">{copy.get_started}</Link>
             </Button>
             <Button
               variant="ghost"
               size="icon"
               className="md:hidden"
-              aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
+              aria-label={isMobileMenuOpen ? copy.close_menu : copy.open_menu}
               aria-expanded={isMobileMenuOpen}
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             >
@@ -72,16 +78,16 @@ export const Navigation = () => {
             className="fixed inset-0 z-40 bg-background pt-44 px-6 md:hidden"
           >
             <div className="flex flex-col gap-6 text-md font-sans font-bold text-center">
-              <Link href="/ecosystem" onClick={() => setIsMobileMenuOpen(false)}>Ecosystem</Link>
-              <Link href="/institutional" onClick={() => setIsMobileMenuOpen(false)}>Institutional</Link>
-              <Link href="/resident" onClick={() => setIsMobileMenuOpen(false)}>Resident</Link>
-              <Link href="/#pricing" onClick={() => setIsMobileMenuOpen(false)}>Pricing</Link>
-              <Link href="/login" onClick={() => setIsMobileMenuOpen(false)}>Log in</Link>
+              <Link href="/ecosystem" onClick={() => setIsMobileMenuOpen(false)}>{copy.ecosystem}</Link>
+              <Link href="/institutional" onClick={() => setIsMobileMenuOpen(false)}>{copy.institutional}</Link>
+              <Link href="/resident" onClick={() => setIsMobileMenuOpen(false)}>{copy.resident}</Link>
+              <Link href="/#pricing" onClick={() => setIsMobileMenuOpen(false)}>{copy.pricing}</Link>
+              <Link href="/login" onClick={() => setIsMobileMenuOpen(false)}>{copy.login}</Link>
               <Button 
                 className="w-full rounded-full h-12"
                 asChild
               >
-                <Link href="/signup" onClick={() => setIsMobileMenuOpen(false)}>Get Started</Link>
+                <Link href="/signup" onClick={() => setIsMobileMenuOpen(false)}>{copy.get_started}</Link>
               </Button>
             </div>
           </motion.div>

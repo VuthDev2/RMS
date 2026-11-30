@@ -8,6 +8,8 @@ import { AuthLayout, AuthLink } from '@/components/auth/auth-layout';
 import { AuthField } from '@/components/auth/auth-field';
 import { AuthAlert } from '@/components/auth/auth-alert';
 import { createClient } from '@/lib/supabase/client';
+import { useLanguage } from '@/contexts/language-context';
+import { authCopy } from '@/lib/i18n/auth';
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -15,15 +17,17 @@ export default function ResetPasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const { language } = useLanguage();
+  const copy = authCopy[language];
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      setError(copy.reset.mismatch);
       return;
     }
     if (password.length < 8) {
-      setError('Password must be at least 8 characters');
+      setError(copy.reset.min_length);
       return;
     }
     setIsLoading(true);
@@ -37,7 +41,7 @@ export default function ResetPasswordPage() {
       }
       router.push('/login?reset=success');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to reset your password right now.');
+      setError(err instanceof Error ? err.message : copy.reset.unable);
     } finally {
       setIsLoading(false);
     }
@@ -45,12 +49,12 @@ export default function ResetPasswordPage() {
 
   return (
     <AuthLayout
-      title="Set new password"
-      subtitle="Choose a secure password that is at least 8 characters long."
+      title={copy.reset.title}
+      subtitle={copy.reset.subtitle}
       footer={
         <div className="flex items-center justify-center gap-1.5">
           <ArrowLeft className="size-3 text-muted-foreground" />
-          <AuthLink href="/login">Back to sign in</AuthLink>
+          <AuthLink href="/login">{copy.reset.back_to_sign_in}</AuthLink>
         </div>
       }
     >
@@ -59,23 +63,23 @@ export default function ResetPasswordPage() {
 
         <form onSubmit={handleReset} className="space-y-3.5">
           <AuthField
-            label="New password"
+            label={copy.common.new_password}
             icon={Lock}
             type="password"
             autoComplete="new-password"
-            placeholder="••••••••"
+            placeholder={copy.common.password_placeholder}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            hint="At least 8 characters."
+            hint={copy.reset.hint}
             required
           />
 
           <AuthField
-            label="Confirm password"
+            label={copy.common.confirm_password}
             icon={Lock}
             type="password"
             autoComplete="new-password"
-            placeholder="••••••••"
+            placeholder={copy.common.password_placeholder}
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             required
@@ -89,10 +93,10 @@ export default function ResetPasswordPage() {
             {isLoading ? (
               <>
                 <Loader2 className="size-4 animate-spin mr-2" />
-                Updating password…
+                {copy.reset.submitting}
               </>
             ) : (
-              'Update password'
+              copy.reset.submit
             )}
           </Button>
         </form>

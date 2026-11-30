@@ -10,6 +10,8 @@ import { AuthAlert } from '@/components/auth/auth-alert';
 import { GoogleButton } from '@/components/auth/google-button';
 import { Divider } from '@/components/auth/divider';
 import { authClient } from '@/lib/auth/client';
+import { useLanguage } from '@/contexts/language-context';
+import { authCopy } from '@/lib/i18n/auth';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -22,6 +24,8 @@ export default function SignupPage() {
   });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const { language } = useLanguage();
+  const copy = authCopy[language];
 
   // Invitation links arrive as /signup?email=staff@example.com
   useEffect(() => {
@@ -32,11 +36,11 @@ export default function SignupPage() {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match');
+      setError(copy.signup.mismatch);
       return;
     }
     if (formData.password.length < 6) {
-      setError('Password should be at least 6 characters');
+      setError(copy.signup.min_length);
       return;
     }
     setIsLoading(true);
@@ -50,14 +54,14 @@ export default function SignupPage() {
       });
 
       if (authError) {
-        setError(authError.message || 'Signup failed');
+        setError(authError.message || copy.signup.failed);
         return;
       }
 
       // Store in landlords table in Neon if needed or redirect directly
       window.location.href = '/dashboard/meters';
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to create your account right now.');
+      setError(err instanceof Error ? err.message : copy.signup.unable);
     } finally {
       setIsLoading(false);
     }
@@ -65,13 +69,13 @@ export default function SignupPage() {
 
   return (
     <AuthLayout
-      title="Create landlord account"
-      subtitle="Start managing your rental rooms, meters, and bills in minutes."
+      title={copy.signup.title}
+      subtitle={copy.signup.subtitle}
       containerClassName="max-w-[1240px]"
       formClassName="max-w-[500px]"
       footer={
         <>
-          Already have an account? <AuthLink href="/login">Sign in</AuthLink>
+          {copy.signup.have_account} <AuthLink href="/login">{copy.signup.sign_in}</AuthLink>
         </>
       }
     >
@@ -81,22 +85,22 @@ export default function SignupPage() {
         <form onSubmit={handleSignup} className="space-y-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <AuthField
-              label="Full name"
+              label={copy.common.full_name}
               icon={User}
               type="text"
               autoComplete="name"
-              placeholder="e.g. Sokha Chen"
+              placeholder={copy.signup.name_placeholder}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
             />
 
             <AuthField
-              label="Email address"
+              label={copy.common.email_address}
               icon={Mail}
               type="email"
               autoComplete="email"
-              placeholder="you@gmail.com"
+              placeholder={copy.signup.email_placeholder}
               value={formData.email}
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
               required
@@ -104,11 +108,11 @@ export default function SignupPage() {
           </div>
 
           <AuthField
-            label="Rental property name"
+            label={copy.common.property_name}
             icon={Building}
             type="text"
             autoComplete="organization"
-            placeholder="e.g. Toul Kork Rental Rooms (បន្ទប់ជួល)"
+            placeholder={copy.signup.property_placeholder}
             value={formData.dorm}
             onChange={(e) => setFormData({ ...formData, dorm: e.target.value })}
             required
@@ -116,22 +120,22 @@ export default function SignupPage() {
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <AuthField
-              label="Password"
+              label={copy.common.password}
               icon={Lock}
               type="password"
               autoComplete="new-password"
-              placeholder="••••••••"
+              placeholder={copy.common.password_placeholder}
               value={formData.password}
               onChange={(e) => setFormData({ ...formData, password: e.target.value })}
               required
             />
 
             <AuthField
-              label="Confirm"
+              label={copy.common.confirm_password}
               icon={Lock}
               type="password"
               autoComplete="new-password"
-              placeholder="••••••••"
+              placeholder={copy.common.password_placeholder}
               value={formData.confirmPassword}
               onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
               required
@@ -146,10 +150,10 @@ export default function SignupPage() {
             {isLoading ? (
               <>
                 <Loader2 className="size-4 animate-spin mr-2" />
-                Setting up your account…
+                {copy.signup.submitting}
               </>
             ) : (
-              'Create landlord account'
+              copy.signup.submit
             )}
           </Button>
         </form>

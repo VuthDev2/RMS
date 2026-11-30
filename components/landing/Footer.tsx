@@ -5,9 +5,13 @@ import { motion } from 'framer-motion';
 import { Building2, Twitter, Instagram, Linkedin, Github, Send, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { FOOTER_LINKS } from './constants';
+import { useLanguage } from '@/contexts/language-context';
+import { marketingCopy } from '@/lib/i18n/marketing';
 
 export function Footer() {
+  const { language } = useLanguage();
+  const copy = marketingCopy[language].footer;
+
   return (
     <footer className="relative bg-background border-t border-border overflow-hidden">
       {/* Subtle background glow */}
@@ -17,16 +21,16 @@ export function Footer() {
         {/* Newsletter Section */}
         <div className="grid lg:grid-cols-2 gap-12 items-center pb-20 border-b border-border/50">
           <div className="space-y-4">
-            <h3 className="text-3xl font-bold tracking-tight">Stay ahead of the curve</h3>
+            <h3 className="text-3xl font-bold tracking-tight">{copy.newsletter_title}</h3>
             <p className="text-muted-foreground text-lg max-w-md">
-              Get the latest insights on property management and campus innovation delivered to your inbox.
+              {copy.newsletter_desc}
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1 group">
               <Input 
                 type="email" 
-                placeholder="Enter your email" 
+                placeholder={copy.email_placeholder} 
                 className="h-14 rounded-2xl bg-muted/50 border-border group-focus-within:border-primary transition-all pr-12"
               />
               <div className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors">
@@ -34,7 +38,7 @@ export function Footer() {
               </div>
             </div>
             <Button size="lg" className="h-14 px-8 rounded-2xl font-bold shadow-lg shadow-primary/20 hover:scale-[1.02] transition-all">
-              Subscribe
+              {copy.subscribe}
             </Button>
           </div>
         </div>
@@ -49,7 +53,7 @@ export function Footer() {
               <span className="font-black text-2xl tracking-tighter">Dormify</span>
             </Link>
             <p className="text-muted-foreground text-sm leading-relaxed max-w-xs font-medium">
-              Revolutionizing campus living through purpose-built automation and human-centric design. The operating system for modern student housing.
+              {copy.tagline}
             </p>
             <div className="flex gap-3">
               {[
@@ -70,19 +74,19 @@ export function Footer() {
             </div>
           </div>
 
-          {FOOTER_LINKS.map((group) => (
+          {copy.groups.map((group, groupIndex) => (
             <div key={group.title} className="space-y-6">
               <h5 className="font-black text-[10px] uppercase tracking-[0.2em] text-foreground/50">
                 {group.title}
               </h5>
               <ul className="space-y-4">
-                {group.links.map((link) => (
-                  <li key={link.label}>
+                {group.links.map((label, linkIndex) => (
+                  <li key={`${groupIndex}-${linkIndex}`}>
                     <Link 
-                      href={link.href} 
+                      href="#" 
                       className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors flex items-center group/link"
                     >
-                      {link.label}
+                      {label}
                       <ArrowRight className="w-3 h-3 ml-1 opacity-0 -translate-x-2 group-hover/link:opacity-100 group-hover/link:translate-x-0 transition-all" />
                     </Link>
                   </li>
@@ -99,7 +103,7 @@ export function Footer() {
             </div>
           </div>          
           <div className="text-center text-xs font-medium text-muted-foreground lg:whitespace-nowrap">
-            &copy; {new Date().getFullYear()} Dormify Systems Inc. All rights reserved.
+            &copy; {new Date().getFullYear()} Dormify Systems Inc. {copy.copyright}
           </div>
         </div>
       </div>

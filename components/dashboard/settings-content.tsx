@@ -395,7 +395,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                     required
                     value={accountName}
                     onChange={(e) => setAccountName(e.target.value.toUpperCase())}
-                    placeholder="ACCOUNT HOLDER NAME"
+                    placeholder={language === 'kh' ? 'ឈ្មោះម្ចាស់គណនី' : 'ACCOUNT HOLDER NAME'}
                     className="h-9.5 text-xs rounded-xl bg-background border-border/80 font-mono uppercase tracking-wider font-semibold"
                   />
                   <p className="text-[10px] text-muted-foreground">
@@ -544,7 +544,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                     <Trash2 className="size-3.5 text-emerald-500" />
                     {t.settings_field_garbage_fee}
                   </span>
-                  <Badge variant="outline" className="text-[10px] text-muted-foreground">Fixed</Badge>
+                  <Badge variant="outline" className="text-[10px] text-muted-foreground">{t.fixed}</Badge>
                 </div>
                 <div className="relative">
                   <Input
@@ -722,7 +722,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                 </Label>
                 <div className="h-9.5 px-3 rounded-xl bg-muted/40 border border-border/80 flex items-center justify-between text-xs text-foreground font-semibold">
                   <span>{language === 'kh' ? 'ម្ចាស់ផ្ទះជួល' : 'Property Owner'}</span>
-                  <Badge className="bg-emerald-500/10 text-emerald-600 border-none text-[10px]">Verified</Badge>
+                  <Badge className="bg-emerald-500/10 text-emerald-600 border-none text-[10px]">{t.verified}</Badge>
                 </div>
               </div>
             </div>

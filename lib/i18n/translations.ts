@@ -35,6 +35,15 @@ export interface Translations {
   room: string;
   tenant: string;
 
+  // Shared UI states
+  no_results: string;
+  no_residents_match: string;
+  reset_filters: string;
+  loading: string;
+  fixed: string;
+  verified: string;
+  copy_account_number: string;
+
   // Sidebar Groups & Items
   nav_overview_group: string;
   nav_dashboard: string;
@@ -271,6 +280,15 @@ export const translations: Record<Language, Translations> = {
     room: 'បន្ទប់',
     tenant: 'អ្នកជួល',
 
+    // Shared UI states
+    no_results: 'រកមិនឃើញលទ្ធផល',
+    no_residents_match: 'គ្មានអ្នកជួលត្រូវនឹងការស្វែងរក ឬតម្រងរបស់អ្នកទេ។',
+    reset_filters: 'លុបតម្រងឡើងវិញ',
+    loading: 'កំពុងផ្ទុក...',
+    fixed: 'ថេរ',
+    verified: 'បានផ្ទៀងផ្ទាត់',
+    copy_account_number: 'ចម្លងលេខគណនី',
+
     // Sidebar (100% Clean Khmer, no messy English in brackets)
     nav_overview_group: 'ទិដ្ឋភាពទូទៅ',
     nav_dashboard: 'ផ្ទាំងគ្រប់គ្រង',
@@ -504,6 +522,15 @@ export const translations: Record<Language, Translations> = {
     unit: 'Unit',
     room: 'Room',
     tenant: 'Tenant',
+
+    // Shared UI states
+    no_results: 'No results found',
+    no_residents_match: 'No residents match your current search or filters.',
+    reset_filters: 'Reset Filters',
+    loading: 'Loading...',
+    fixed: 'Fixed',
+    verified: 'Verified',
+    copy_account_number: 'Copy Account Number',
 
     // Sidebar
     nav_overview_group: 'Overview',
