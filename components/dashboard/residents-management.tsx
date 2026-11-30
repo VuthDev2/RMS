@@ -12,6 +12,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useModal } from '@/contexts/modal-context';
 import { ResidentFormContent, FinanceContent } from '@/components/modals/modal-contents';
 import { useLanguage } from '@/contexts/language-context';
+import { LoadingStatus } from '@/components/system/loading-status';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -188,6 +189,8 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 w-full pb-12">
+      <LoadingStatus active={loading} />
+
       {/* Header: Clean & Focused */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-border/40">
         <div className="space-y-1">

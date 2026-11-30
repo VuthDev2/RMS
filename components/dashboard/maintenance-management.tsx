@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/contexts/language-context';
+import { LoadingStatus } from '@/components/system/loading-status';
 import {
   Dialog,
   DialogContent,
@@ -489,6 +490,8 @@ export function MaintenanceManagement() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300 w-full pb-16">
+      <LoadingStatus active={loading} />
+
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-border/40">
         <div>
