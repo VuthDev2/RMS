@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentBillingMonth, isBillingMonth, shiftBillingMonth } from "../billing";
+import { currentBillingMonth, isBillingMonth, shiftBillingMonth } from "@/lib/billing";
 
 describe("billing month helpers", () => {
   it("formats and validates billing months", () => {

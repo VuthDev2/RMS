@@ -16,7 +16,7 @@ import {
 } from '@/components/landing/constants';
 import { Footer } from '@/components/landing/Footer';
 import { useModal } from '@/contexts/modal-context';
-import { PropertiesContent, FinanceContent, SettingsContent, StaffContent } from '@/components/modal-contents';
+import { PropertiesContent, FinanceContent, SettingsContent, StaffContent } from '@/components/modals/modal-contents';
 
 export default function LandingPage() {
   const { scrollYProgress: pageScroll } = useScroll();

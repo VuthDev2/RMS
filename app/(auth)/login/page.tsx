@@ -44,7 +44,7 @@ function LoginPageContent() {
         return;
       }
 
-      window.location.href = '/dashboard/normal/meters';
+      window.location.href = '/dashboard/meters';
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in right now.');
     } finally {

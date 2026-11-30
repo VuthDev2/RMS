@@ -56,7 +56,7 @@ export async function updateSession(request: NextRequest) {
 
   // Redirect logged-in users away from auth pages
   if ((path === '/login' || path === '/signup') && isAuthenticated) {
-    return NextResponse.redirect(new URL('/dashboard/normal', request.url))
+    return NextResponse.redirect(new URL('/dashboard', request.url))
   }
 
   return supabaseResponse

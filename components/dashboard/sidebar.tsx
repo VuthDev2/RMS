@@ -127,7 +127,7 @@ export function Sidebar({
     }
   }, [controlledCollapsed]);
 
-  const base = '/dashboard/normal';
+  const base = '/dashboard';
 
   const getMenuGroups = () => {
     if (role === 'admin') {

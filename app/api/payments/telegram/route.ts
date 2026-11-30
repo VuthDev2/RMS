@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/neon/db";
-import { parsePaywayMessage } from "@/lib/payway-parser";
+import { parsePaywayMessage } from "@/lib/payments/payway-parser";
 import { recordPayment } from "@/lib/payments";
-import { secureEqual } from "@/lib/secure-compare";
+import { secureEqual } from "@/lib/security/secure-compare";
 
 /**
  * POST /api/payments/telegram

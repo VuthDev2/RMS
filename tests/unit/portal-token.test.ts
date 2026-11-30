@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { portalToken, verifyPortalToken } from "../portal-token";
+import { portalToken, verifyPortalToken } from "@/lib/portal/token";
 
 const originalSecret = process.env.PORTAL_TOKEN_SECRET;
 

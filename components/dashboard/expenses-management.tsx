@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { printReport } from '@/lib/print-report';
+import { printReport } from '@/lib/billing/print-report';
 import { useLanguage } from '@/contexts/language-context';
 import {
   Dialog,

@@ -23,7 +23,7 @@ export function GoogleButton({ onError }: GoogleButtonProps) {
       const res = await authClient.signIn.social({
         provider: 'google',
         additionalParams: { prompt: 'select_account' },
-        callbackURL: `${window.location.origin}/dashboard/normal/meters`,
+        callbackURL: `${window.location.origin}/dashboard/meters`,
       });
 
       if (res?.error) {
@@ -39,7 +39,7 @@ export function GoogleButton({ onError }: GoogleButtonProps) {
       }
 
       // Fallback navigation if session was already established
-      window.location.href = '/dashboard/normal/meters';
+      window.location.href = '/dashboard/meters';
     } catch (err) {
       onError?.(err instanceof Error ? err.message : 'Unable to reach Google right now.');
       setIsRedirecting(false);

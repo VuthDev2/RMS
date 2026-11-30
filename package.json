@@ -10,9 +10,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "migrate:maintenance": "node scripts/migrate-neon.mjs migrations/001_add_maintenance_fields.sql",
-    "migrate:payments": "node scripts/migrate-neon.mjs migrations/002_payment_alert_idempotency.sql",
-    "migrate:technicians": "node scripts/migrate-neon.mjs migrations/003_technicians.sql",
+    "migrate:maintenance": "node scripts/migrations/migrate-neon.mjs migrations/001_add_maintenance_fields.sql",
+    "migrate:payments": "node scripts/migrations/migrate-neon.mjs migrations/002_payment_alert_idempotency.sql",
+    "migrate:technicians": "node scripts/migrations/migrate-neon.mjs migrations/003_technicians.sql",
+    "db:inspect": "node scripts/db/inspect-db.mjs",
+    "db:seed": "node scripts/db/seed-sokha.mjs",
+    "db:check": "node scripts/db/test-neon.mjs",
     "migrate": "npm run migrate:maintenance && npm run migrate:payments && npm run migrate:technicians"
   },
   "dependencies": {

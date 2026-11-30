@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { sql } from "@/lib/neon/db";
 import { getCurrentLandlord } from "@/lib/auth/landlord";
 import { currentBillingMonth, isBillingMonth } from "@/lib/billing";
-import { effectiveInvoiceStatus } from "@/lib/invoice-status";
+import { effectiveInvoiceStatus } from "@/lib/billing/invoice-status";
 
 // GET /api/invoices?month=YYYY-MM
 export async function GET(req: Request) {

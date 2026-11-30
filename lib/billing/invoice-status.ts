@@ -1,4 +1,4 @@
-import { currentBillingMonth } from "./billing";
+import { currentBillingMonth } from "./index";
 
 export type EffectiveInvoiceStatus = "paid" | "partial" | "unpaid" | "overdue";
 

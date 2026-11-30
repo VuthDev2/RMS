@@ -37,5 +37,5 @@ export async function GET(request: Request) {
 
   // There is only one dashboard now (the paid tiers and the demo tenant/chef
   // dashboards were removed), so every sign-in lands on the same page.
-  return NextResponse.redirect(`${origin}/dashboard/normal`)
+  return NextResponse.redirect(`${origin}/dashboard`)
 }

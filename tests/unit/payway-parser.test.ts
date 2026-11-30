@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePaywayMessage } from "../payway-parser";
+import { parsePaywayMessage } from "@/lib/payments/payway-parser";
 
 describe("parsePaywayMessage", () => {
   it("parses USD PayWay notifications", () => {

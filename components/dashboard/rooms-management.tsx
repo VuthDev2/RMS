@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { currentBillingMonth } from '@/lib/billing';
-import { loadPortalLinks, getPortalLink } from '@/lib/portal-links';
+import { loadPortalLinks, getPortalLink } from '@/lib/portal/links';
 import Link from 'next/link';
 import { Search, Grid3x3, List, Plus, Building2, Users, CheckCircle2, Home, Zap, Edit2, Trash2, MoreHorizontal, DollarSign, Phone, Loader2, Droplets, Receipt, QrCode, Share2, Copy, Check, Clock, UserPlus, Send, LogOut, Eye, Printer, FileText, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -1142,7 +1142,7 @@ Thank you!`;
                               <Edit2 className="size-3.5" /> {t.rooms_btn_edit}
                             </DropdownMenuItem>
                             <DropdownMenuItem asChild className="gap-2 cursor-pointer">
-                              <Link href="/dashboard/normal/meters">
+                              <Link href="/dashboard/meters">
                                 <Zap className="size-3.5 text-muted-foreground" /> {t.rooms_btn_manage_meters}
                               </Link>
                             </DropdownMenuItem>
@@ -1641,7 +1641,7 @@ Thank you!`;
                       <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border border-border bg-card">
                         <div className="flex items-center gap-2">
                           <a
-                            href="/dashboard/normal/residents"
+                            href="/dashboard/residents"
                             className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold bg-primary/10 text-primary hover:bg-primary/20 border border-primary/20 transition-all cursor-pointer"
                           >
                             <ExternalLink className="size-3.5" />

@@ -11,7 +11,7 @@ import { useLanguage } from '@/contexts/language-context';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from '@/components/ui/dialog';
-import { LanguageToggle } from '@/components/language-toggle';
+import { LanguageToggle } from '@/components/layout/language-toggle';
 import { ThemeToggle } from '@/components/dashboard/theme-toggle';
 
 export interface PortalInvoice {

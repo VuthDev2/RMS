@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/neon/db";
 import { getCurrentLandlord } from "@/lib/auth/landlord";
-import { effectiveRoomStatus } from "@/lib/invoice-status";
+import { effectiveRoomStatus } from "@/lib/billing/invoice-status";
 
 // GET /api/properties
 // Returns every property owned by the signed-in landlord, with occupancy/

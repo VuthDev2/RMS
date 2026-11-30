@@ -168,7 +168,7 @@ export function DashboardContent({
           </div>
           
           <div className="flex items-center gap-2 flex-wrap">
-            <Link href="/dashboard/normal/residents">
+            <Link href="/dashboard/residents">
               <Button 
                 variant="outline" 
                 size="sm"
@@ -178,7 +178,7 @@ export function DashboardContent({
                 {t.dash_btn_add_tenant}
               </Button>
             </Link>
-            <Link href="/dashboard/normal/meters">
+            <Link href="/dashboard/meters">
               <Button 
                 size="sm"
                 className="h-8.5 px-3.5 rounded-lg bg-primary hover:bg-primary/95 text-primary-foreground text-xs font-semibold shadow-2xs gap-1.5"
@@ -264,7 +264,7 @@ export function DashboardContent({
                 </div>
               </div>
             </div>
-            <Link href="/dashboard/normal/payments">
+            <Link href="/dashboard/payments">
               <Button size="sm" variant="outline" className="h-7 text-[11px] rounded-lg border-amber-500/30 hover:bg-amber-500/10">
                 {t.view_all}
               </Button>
@@ -285,7 +285,7 @@ export function DashboardContent({
                 </div>
               </div>
             </div>
-            <Link href="/dashboard/normal/maintenance">
+            <Link href="/dashboard/maintenance">
               <Button size="sm" variant="outline" className="h-7 text-[11px] rounded-lg border-blue-500/30 hover:bg-blue-500/10">
                 {t.view_all}
               </Button>
@@ -295,7 +295,7 @@ export function DashboardContent({
 
         {/* Quick Navigation Action Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <Link href="/dashboard/normal/meters">
+          <Link href="/dashboard/meters">
             <Card className="p-4 rounded-xl border border-border hover:border-primary/40 hover:bg-muted/30 transition-all cursor-pointer group space-y-1 shadow-2xs">
               <div className="flex items-center justify-between">
                 <span className="flex size-8 rounded-xl bg-amber-500/10 text-amber-600 items-center justify-center">
@@ -312,7 +312,7 @@ export function DashboardContent({
             </Card>
           </Link>
 
-          <Link href="/dashboard/normal/rooms">
+          <Link href="/dashboard/rooms">
             <Card className="p-4 rounded-xl border border-border hover:border-primary/40 hover:bg-muted/30 transition-all cursor-pointer group space-y-1 shadow-2xs">
               <div className="flex items-center justify-between">
                 <span className="flex size-8 rounded-xl bg-primary/10 text-primary items-center justify-center">
@@ -329,7 +329,7 @@ export function DashboardContent({
             </Card>
           </Link>
 
-          <Link href="/dashboard/normal/residents">
+          <Link href="/dashboard/residents">
             <Card className="p-4 rounded-xl border border-border hover:border-primary/40 hover:bg-muted/30 transition-all cursor-pointer group space-y-1 shadow-2xs">
               <div className="flex items-center justify-between">
                 <span className="flex size-8 rounded-xl bg-sky-500/10 text-sky-600 items-center justify-center">
@@ -346,7 +346,7 @@ export function DashboardContent({
             </Card>
           </Link>
 
-          <Link href="/dashboard/normal/payments">
+          <Link href="/dashboard/payments">
             <Card className="p-4 rounded-xl border border-border hover:border-primary/40 hover:bg-muted/30 transition-all cursor-pointer group space-y-1 shadow-2xs">
               <div className="flex items-center justify-between">
                 <span className="flex size-8 rounded-xl bg-emerald-500/10 text-emerald-600 items-center justify-center">
@@ -375,7 +375,7 @@ export function DashboardContent({
                   {t.dash_units_table_title}
                 </h3>
               </div>
-              <Link href="/dashboard/normal/meters">
+              <Link href="/dashboard/meters">
                 <Button variant="ghost" size="sm" className="h-7 text-xs text-primary font-medium hover:bg-primary/10">
                   {t.nav_utilities} ➔
                 </Button>
@@ -486,7 +486,7 @@ export function DashboardContent({
                   <CreditCard className="size-3.5 text-primary" />
                   {t.dash_aba_card_title}
                 </h3>
-                <Link href="/dashboard/normal/settings">
+                <Link href="/dashboard/settings">
                   <span className="text-[11px] text-primary hover:underline">{t.edit}</span>
                 </Link>
               </div>
@@ -510,7 +510,7 @@ export function DashboardContent({
                     <Receipt className="size-3.5 text-primary" />
                     {t.dash_recent_transactions_title}
                   </h3>
-                  <Link href="/dashboard/normal/expenses">
+                  <Link href="/dashboard/expenses">
                     <span className="text-[11px] text-primary hover:underline">{t.view_all}</span>
                   </Link>
                 </div>

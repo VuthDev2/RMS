@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { sql } from "@/lib/neon/db";
-import { verifyPortalToken } from "@/lib/portal-token";
+import { verifyPortalToken } from "@/lib/portal/token";
 
 const CATEGORIES = new Set(["plumbing", "electrical", "ac", "door_lock", "general"]);
 const PRIORITIES = new Set(["low", "medium", "high"]);

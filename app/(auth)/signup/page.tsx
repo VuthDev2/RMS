@@ -55,7 +55,7 @@ export default function SignupPage() {
       }
 
       // Store in landlords table in Neon if needed or redirect directly
-      window.location.href = '/dashboard/normal/meters';
+      window.location.href = '/dashboard/meters';
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create your account right now.');
     } finally {

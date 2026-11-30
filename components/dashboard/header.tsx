@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ThemeToggle } from './theme-toggle';
-import { LanguageToggle } from '@/components/language-toggle';
+import { LanguageToggle } from '@/components/layout/language-toggle';
 import { useLanguage } from '@/contexts/language-context';
 import { cn } from '@/lib/utils';
 import { useModal } from '@/contexts/modal-context';
@@ -22,7 +22,7 @@ import dynamic from 'next/dynamic';
 // Loaded on demand: modal-contents also re-exports chart-heavy components, and
 // the header is on every dashboard route.
 const ActionPlaceholderContent = dynamic(
-  () => import('@/components/modal-contents').then((m) => m.ActionPlaceholderContent),
+  () => import('@/components/modals/modal-contents').then((m) => m.ActionPlaceholderContent),
   { ssr: false, loading: () => null }
 );
 import { authClient } from '@/lib/auth/client';
@@ -274,7 +274,7 @@ export function Header({
           {/* Persona Quick-Switch Pill */}
           {isTenant && (
             <a
-              href="/dashboard/normal"
+              href="/dashboard"
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/95 shadow-2xs transition-all cursor-pointer"
             >
               <Building2 className="size-3.5" />
@@ -328,7 +328,7 @@ export function Header({
               {isTenant ? (
                 <DropdownMenuItem 
                   className="rounded-lg cursor-pointer py-2 px-2.5 font-semibold text-xs text-primary focus:text-primary focus:bg-primary/10 flex items-center gap-2"
-                  onClick={() => window.location.href = '/dashboard/normal'}
+                  onClick={() => window.location.href = '/dashboard'}
                 >
                   <Building2 className="size-3.5" />
                   {language === 'kh' ? 'ត្រឡប់ទៅផ្ទាំងម្ចាស់ផ្ទះ' : 'Landlord Dashboard'}

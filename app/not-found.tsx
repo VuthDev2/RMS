@@ -43,7 +43,7 @@ export default function NotFound() {
             </Link>
           </Button>
           <Button asChild variant="outline" className="rounded-full px-5">
-            <Link href="/dashboard/normal">Go to dashboard</Link>
+            <Link href="/dashboard">Go to dashboard</Link>
           </Button>
         </div>
       </div>

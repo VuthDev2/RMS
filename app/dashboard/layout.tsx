@@ -1,12 +1,12 @@
 import { DashboardLayout } from '@/components/dashboard/layout';
 
 /**
- * Shell for every /dashboard/normal/* route.
+ * Shell for every /dashboard/* route.
  *
  * This lives in the layout (not in each page) so the sidebar, header and their
  * state survive client-side navigation instead of remounting on every click.
  */
-export default function NormalDashboardLayout({
+export default function DashboardLayoutRoute({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (

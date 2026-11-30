@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/neon/db";
 import { getCurrentLandlord } from "@/lib/auth/landlord";
-import { portalUrl } from "@/lib/portal-token";
+import { portalUrl } from "@/lib/portal/token";
 
 // GET /api/portal/links?propertyId=... — signed tenant portal links for every
 // room of a property (used by the printable QR sheet).

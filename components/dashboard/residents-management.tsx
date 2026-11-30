@@ -10,7 +10,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useModal } from '@/contexts/modal-context';
-import { ResidentFormContent, FinanceContent } from '@/components/modal-contents';
+import { ResidentFormContent, FinanceContent } from '@/components/modals/modal-contents';
 import { useLanguage } from '@/contexts/language-context';
 import {
   DropdownMenu,

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { recordPayment } from "@/lib/payments";
-import { secureEqual } from "@/lib/secure-compare";
+import { secureEqual } from "@/lib/security/secure-compare";
 
 const webhookBodySchema = z.object({
   propertyId: z.string().trim().min(1).max(200),

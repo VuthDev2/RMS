@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { secureEqual } from "../secure-compare";
+import { secureEqual } from "@/lib/security/secure-compare";
 
 describe("secureEqual", () => {
   it("accepts matching secrets", () => {

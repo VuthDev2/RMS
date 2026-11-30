@@ -49,7 +49,7 @@ export function ErrorState({
             Try again
           </Button>
           <Button asChild variant="outline" className="gap-2 rounded-full px-5">
-            <Link href={scope === 'dashboard' ? '/dashboard/normal' : '/'}>
+            <Link href={scope === 'dashboard' ? '/dashboard' : '/'}>
               <Home className="size-4" />
               {scope === 'dashboard' ? 'Back to dashboard' : 'Back home'}
             </Link>

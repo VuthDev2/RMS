@@ -12,7 +12,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
-import { DormitoryFormContent, RoomFormContent, ActionPlaceholderContent } from '@/components/modal-contents';
+import { DormitoryFormContent, RoomFormContent, ActionPlaceholderContent } from '@/components/modals/modal-contents';
 import { PortalLinksDialog } from '@/components/dashboard/portal-links-dialog';
 
 interface PropertyRow {

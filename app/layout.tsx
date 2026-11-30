@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from 'next'
 import { Analytics } from '@vercel/analytics/next'
-import { ThemeProvider } from '@/components/theme-provider'
+import { ThemeProvider } from '@/components/layout/theme-provider'
 import { ModalProvider } from '@/contexts/modal-context'
 import { LanguageProvider } from '@/contexts/language-context'
-import { Modal } from '@/components/modal'
+import { Modal } from '@/components/modals/modal'
 import './globals.css'
 
 export const metadata: Metadata = {

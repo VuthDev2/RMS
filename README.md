@@ -132,7 +132,7 @@ Schema changes live in `migrations/` as ordered, reviewable SQL files:
 | `002_payment_alert_idempotency.sql` | De-duplication keys for payment alerts |
 | `003_technicians.sql` | Technician records and assignments |
 
-Apply them with `npm run migrate` (runs `scripts/migrate-neon.mjs` against `DATABASE_URL`), or
+Apply them with `npm run migrate` (runs `scripts/migrations/migrate-neon.mjs` against `DATABASE_URL`), or
 call `npm run migrate:<name>` for a single file. Because migrations are additive SQL, they are
 safe to run against a fresh branch and can be reviewed in a pull request like any other code.
 
@@ -152,11 +152,14 @@ safe to run against a fresh branch and can be reviewed in a pull request like an
 | `npm run test:watch` | Vitest in watch mode |
 | `npm run migrate` | Apply all pending migrations |
 | `npm run migrate:maintenance` / `:payments` / `:technicians` | Apply one migration |
+| `npm run db:inspect` | Print tables, columns and row counts from the database |
+| `npm run db:seed` | Load demo data (`scripts/db/seed-sokha.mjs`) |
+| `npm run db:check` | Connectivity check for Postgres and object storage |
 
 ## Testing & CI
 
 Unit tests cover the money-critical pure logic — billing calculations, PayWay payload parsing,
-portal token signing and constant-time secret comparison — under `lib/__tests__`.
+portal token signing and constant-time secret comparison — under `tests/unit`.
 
 CI runs on every push to `main` and every pull request: install, typecheck, lint, unit tests,
 then a production build. Builds run with dummy credentials because CI never contacts the
@@ -187,24 +190,41 @@ database.
 ```
 app/
   (auth)/            sign-in, sign-up, verification, password reset
+  (marketing)/       public site: landing, ecosystem, institutional, portfolio, resident
   api/               route handlers: properties, rooms, residents, invoices,
                      expenses, maintenance, meters, payments, portal, staff, reports
-  dashboard/         authenticated workspace (rooms, residents, invoices, payments,
-                     expenses, maintenance, meters, reports, staff, settings)
+  dashboard/         authenticated workspace (/dashboard) — rooms, residents, invoices,
+                     payments, expenses, maintenance, meters, reports, staff, settings
   portal/            tokenised tenant portal, per room
   invite/            staff invitation acceptance
-  portfolio/         public marketing and case-study pages
-components/          UI primitives (ui/), dashboard, portal, landing
+  auth/              OAuth and email callback routes
+components/
+  ui/                shadcn/ui primitives
+  layout/            theme provider, theme and language toggles
+  modals/            modal shell and its panel contents
+  dashboard/         workspace screens (rooms, residents, finance, reports, staff, ...)
+  auth/              sign-in and sign-up building blocks
+  landing/           marketing page sections
+  portfolio/         marketing case-study sections
+  portal/            tenant portal views
+  system/            error and empty states
 lib/
   auth/              Neon Auth client, server session, role guards
   neon/              pooled database client
   i18n/              English/Khmer translations
-  billing.ts         rent and utility calculations
-  payments.ts        payment recording and alerting
-  payway-parser.ts   PayWay webhook payload normalisation
-  portal-token.ts    signed tenant portal links
-migrations/          ordered SQL schema migrations
-scripts/             migration and database utility scripts
+  billing/           rent and utility calculations, invoice status, print reports
+  payments/          payment recording, alerting, PayWay payload parsing
+  portal/            signed portal links and token verification
+  security/          constant-time secret comparison
+  dashboard/         dashboard aggregations
+  portfolio/         marketing content data
+  supabase/          legacy Supabase clients, still used by a few auth screens
+migrations/          ordered SQL schema migrations (applied via scripts/migrations)
+scripts/
+  migrations/        migration runner and one-off schema scripts
+  db/                seed, inspection and connectivity utilities
+supabase/            historical Supabase schema and seed data (reference only)
+tests/unit/          Vitest unit tests for billing, payments, portal and security logic
 ```
 
 ---

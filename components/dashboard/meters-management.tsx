@@ -1434,7 +1434,7 @@ Thank you!`;
 
                 {/* 2. Direct Telegram Share Link */}
                 <a
-                  href={`https://t.me/share/url?url=${encodeURIComponent(`http://localhost:3000/dashboard/normal/meters`)}&text=${encodeURIComponent(getTelegramSlipText(selectedRecord))}`}
+                  href={`https://t.me/share/url?url=${encodeURIComponent(`http://localhost:3000/dashboard/meters`)}&text=${encodeURIComponent(getTelegramSlipText(selectedRecord))}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold h-9 bg-sky-500/10 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20 transition-colors cursor-pointer"

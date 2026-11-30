@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ShieldAlert, ArrowLeft } from 'lucide-react';
 import { sql } from '@/lib/neon/db';
-import { verifyPortalToken } from '@/lib/portal-token';
+import { verifyPortalToken } from '@/lib/portal/token';
 import { currentBillingMonth } from '@/lib/billing';
 import {
   TenantPortalView,

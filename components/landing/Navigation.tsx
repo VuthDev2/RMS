@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Building2, Menu, X } from 'lucide-react';
-import { ThemeToggle } from '@/components/theme-toggle';
+import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { motion, AnimatePresence, useScroll } from 'framer-motion';
 import { useState } from 'react';
 import { useModal } from '@/contexts/modal-context';
