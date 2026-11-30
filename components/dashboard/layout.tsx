@@ -101,7 +101,6 @@ export function DashboardLayout({ children, role, tier = 'normal' }: DashboardLa
         <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <Header
             role={role}
-            tier={tier}
             isSidebarCollapsed={isCollapsed}
             onToggleSidebar={toggleSidebar}
             onOpenMobileNav={() => setMobileNavOpen(true)}

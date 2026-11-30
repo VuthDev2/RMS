@@ -283,6 +283,11 @@ export function Sidebar({
                     toggleSidebar();
                   }}
                   className="size-8 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer shrink-0"
+                  aria-label={
+                    isCollapsed
+                      ? (isKh ? 'ខ្ទាស់របារចំហៀង' : 'Pin sidebar')
+                      : (isKh ? 'បង្រួមរបារចំហៀង' : 'Collapse sidebar')
+                  }
                 >
                   {isCollapsed ? (
                     <Pin className="size-4" />
@@ -370,6 +375,7 @@ export function Sidebar({
                   size="icon"
                   className="size-10 mx-auto rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer flex items-center justify-center"
                   onClick={handleSignOut}
+                  aria-label={t.sign_out}
                 >
                   <LogOut className="size-4" />
                 </Button>

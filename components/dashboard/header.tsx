@@ -30,7 +30,7 @@ import { CommandPalette } from './command-palette';
 
 interface HeaderProps {
   role: 'admin' | 'tenant' | 'chef';
-  tier?: 'normal' | 'pro' | 'premium';
+
   isSidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
   onOpenMobileNav?: () => void;
@@ -38,7 +38,7 @@ interface HeaderProps {
 
 export function Header({
   role,
-  tier = 'normal',
+
   isSidebarCollapsed = false,
   onToggleSidebar,
   onOpenMobileNav
@@ -141,7 +141,7 @@ export function Header({
 
       const unpaid = data?.financials?.unpaidInvoicesCount ?? 0;
       const openTickets = data?.maintenance?.pendingCount ?? 0;
-      const settingsHref = `/dashboard/${tier}/settings`;
+      const settingsHref = `/dashboard/settings`;
 
       openModal({
         id: 'notifications',
@@ -149,7 +149,7 @@ export function Header({
         component: (
           <div className="space-y-2 text-xs">
             <a
-              href={`/dashboard/${tier}/payments`}
+              href={`/dashboard/payments`}
               className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2.5 hover:bg-muted/40 transition-colors"
             >
               <span className="text-foreground">
@@ -158,7 +158,7 @@ export function Header({
               <span className="font-mono font-bold text-primary">{unpaid}</span>
             </a>
             <a
-              href={`/dashboard/${tier}/maintenance`}
+              href={`/dashboard/maintenance`}
               className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2.5 hover:bg-muted/40 transition-colors"
             >
               <span className="text-foreground">
@@ -231,6 +231,7 @@ export function Header({
               size="icon"
               onClick={onToggleSidebar}
               className="hidden lg:flex size-9 rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground shrink-0 cursor-pointer"
+              aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               title={isSidebarCollapsed 
                 ? (language === 'kh' ? 'ពង្រីករបារចំហៀង (⌘B)' : 'Expand Sidebar (⌘B)')
                 : (language === 'kh' ? 'បង្រួមរបារចំហៀង (⌘B)' : 'Collapse Sidebar (⌘B)')
@@ -263,6 +264,7 @@ export function Header({
             size="icon"
             onClick={() => setCommandOpen(true)}
             className="sm:hidden size-9 rounded-xl text-muted-foreground hover:bg-muted shrink-0 cursor-pointer"
+            aria-label={language === 'kh' ? 'ស្វែងរក' : 'Search'}
             title={language === 'kh' ? 'ស្វែងរក' : 'Search'}
           >
             <Search className="size-4.5" />
@@ -291,6 +293,7 @@ export function Header({
             className="relative size-9 rounded-xl text-muted-foreground hover:bg-muted transition-all cursor-pointer"
             onClick={openNotifications}
             disabled={notifBusy}
+            aria-label={language === 'kh' ? 'អ្វីដែលត្រូវការយកចិត្តទុកដាក់' : 'Needs attention'}
             title={language === 'kh' ? 'អ្វីដែលត្រូវការយកចិត្តទុកដាក់' : 'Needs attention'}
           >
             <Bell className={cn('size-4.5', notifBusy && 'animate-pulse')} />
@@ -300,7 +303,8 @@ export function Header({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                className="flex items-center gap-2.5 pl-2 sm:pl-3 border-l border-border transition-all group cursor-pointer focus:outline-none"
+                aria-label={language === 'kh' ? 'ម៉ឺនុយគណនី' : 'Account menu'}
+                className="flex items-center gap-2.5 pl-2 sm:pl-3 border-l border-border transition-all group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-lg"
               >
                 <Avatar className="size-8 sm:size-8.5 border border-border shadow-2xs">
                   <AvatarFallback className="bg-primary/10 text-primary font-bold text-xs">
@@ -346,14 +350,14 @@ export function Header({
 
               <DropdownMenuItem 
                 className="rounded-lg cursor-pointer py-2 px-2.5 font-medium text-xs text-foreground"
-                onClick={() => { window.location.href = `/dashboard/${tier}/settings`; }}
+                onClick={() => { window.location.href = '/dashboard/settings'; }}
               >
                 {language === 'kh' ? 'ការកំណត់គណនី & អចលនទ្រព្យ' : 'Account & property settings'}
               </DropdownMenuItem>
               {isAdmin && (
                 <DropdownMenuItem 
                   className="rounded-lg cursor-pointer py-2 px-2.5 font-medium text-xs text-foreground"
-                  onClick={() => { window.location.href = `/dashboard/${tier}/staff`; }}
+                  onClick={() => { window.location.href = '/dashboard/staff'; }}
                 >
                   {language === 'kh' ? 'ក្រុមការងារ' : 'Team & roles'}
                 </DropdownMenuItem>
@@ -375,7 +379,6 @@ export function Header({
       <CommandPalette
         open={commandOpen}
         onOpenChange={setCommandOpen}
-        tier={tier}
         role={role}
       />
     </>

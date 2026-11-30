@@ -16,7 +16,6 @@ import { cn } from '@/lib/utils';
 interface CommandPaletteProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  tier?: string;
   role?: string;
 }
 
@@ -34,7 +33,7 @@ interface CommandItem {
   keywords?: string[];
 }
 
-export function CommandPalette({ open, onOpenChange, tier = 'normal', role = 'admin' }: CommandPaletteProps) {
+export function CommandPalette({ open, onOpenChange, role = 'admin' }: CommandPaletteProps) {
   const router = useRouter();
   const { language, toggleLanguage } = useLanguage();
   const { theme, setTheme } = useTheme();
@@ -45,7 +44,7 @@ export function CommandPalette({ open, onOpenChange, tier = 'normal', role = 'ad
   const [liveTenants, setLiveTenants] = useState<any[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const base = `/dashboard/${tier}`;
+  const base = '/dashboard';
 
   // Focus input when opened
   useEffect(() => {
