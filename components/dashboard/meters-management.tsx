@@ -5,12 +5,14 @@ import { currentBillingMonth } from '@/lib/billing';
 import Link from 'next/link';
 import { Zap, Droplets, Search, CheckCircle2, Copy, Check, Building2, SlidersHorizontal, QrCode, DollarSign, RefreshCw, Save, Calendar, Send, FileCheck2, LayoutGrid, List, RotateCcw, Phone, Receipt } from 'lucide-react';
 import { Card } from '@/components/ui/card';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/contexts/language-context';
+import { useConfirm } from '@/contexts/confirm-context';
 
 export interface RoomMeterRecord {
   id: string;
@@ -68,6 +70,7 @@ export function MetersManagement({
   tier?: string;
 }) {
   const { t, language } = useLanguage();
+  const confirm = useConfirm();
   const isKh = language === 'kh';
 
   // Dynamic clean title
@@ -186,6 +189,9 @@ export function MetersManagement({
       if (res.ok) {
         setPropertySaveSuccess(true);
         setTimeout(() => setPropertySaveSuccess(false), 3000);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || (isKh ? 'មិនអាចរក្សាទុកការកំណត់បានទេ' : 'Could not save the settings'));
       }
     } catch (err) {
       console.error('Failed to update property settings:', err);
@@ -207,11 +213,13 @@ export function MetersManagement({
       );
 
       if (hasLowerReadings) {
-        const confirmed = window.confirm(
-          isKh
-            ? "⚠️ មានលេខកុងទ័រមួយចំនួនទាបជាងខែមុន! តើអ្នកពិតជាចង់អនុញ្ញាតឱ្យកែតម្រូវលេខកុងទ័រនេះមែនទេ? (Authorized Correction Workflow)"
-            : "⚠️ Some current readings are lower than the previous month! Do you want to authorize this correction?"
-        );
+        const confirmed = await confirm({
+          title: isKh ? 'កែតម្រូវលេខកុងទ័រ?' : 'Authorize reading correction?',
+          message: isKh
+            ? 'មានលេខកុងទ័រមួយចំនួនទាបជាងខែមុន។ តើអ្នកពិតជាចង់អនុញ្ញាតឱ្យកែតម្រូវលេខកុងទ័រនេះមែនទេ?'
+            : 'Some current readings are lower than the previous month. Do you want to authorize this correction?',
+          confirmLabel: isKh ? 'អនុញ្ញាត' : 'Authorize',
+        });
         if (!confirmed) {
           setIsSaving(false);
           return;
@@ -239,6 +247,10 @@ export function MetersManagement({
         setSaveSuccess(true);
         setHasUnsavedChanges(false);
         setTimeout(() => setSaveSuccess(false), 3000);
+        toast.success(isKh ? 'បានរក្សាទុកការអានម៉ែត្រទាំងអស់' : 'All meter readings saved');
+      } else {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || (isKh ? 'មិនអាចរក្សាទុកការអានម៉ែត្របានទេ' : 'Could not save the meter readings'));
       }
     } catch (err) {
       console.error('Failed to save readings:', err);
@@ -328,8 +340,10 @@ export function MetersManagement({
             status: 'paid',
           }),
         });
+        toast.success(isKh ? 'បានសម្គាល់ថាបានបង់ប្រាក់' : 'Invoice marked as paid');
       } catch (err) {
         console.error('Failed to persist invoice:', err);
+        toast.error(isKh ? 'មិនអាចរក្សាទុកវិក្កយបត្របានទេ' : 'Could not save the invoice');
       }
     }
   };
@@ -485,7 +499,7 @@ Thank you!`;
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border/40 pb-5">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
               {pageTitle}
             </h1>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
@@ -572,7 +586,7 @@ Thank you!`;
             <span>{isKh ? 'ចំណូលវិក្កយបត្រសរុប' : 'Total Monthly Billed'}</span>
             <DollarSign className="size-4 text-emerald-600" />
           </div>
-          <div className="text-2xl font-bold tracking-tight text-foreground font-mono">
+          <div className="text-xl font-semibold tracking-tight text-foreground font-mono">
             ${stats.totalBilledUSD.toFixed(2)}
           </div>
           <div className="text-xs text-muted-foreground font-mono">
@@ -586,7 +600,7 @@ Thank you!`;
             <span>{isKh ? 'ស្ថានភាពប្រមូលប្រាក់' : 'Collection Status'}</span>
             <CheckCircle2 className="size-4 text-blue-600" />
           </div>
-          <div className="text-2xl font-bold tracking-tight text-foreground">
+          <div className="text-xl font-semibold tracking-tight text-foreground">
             {stats.paidRoomsCount} <span className="text-xs font-normal text-muted-foreground">/ {stats.totalRooms} {isKh ? 'បន្ទប់' : 'Units'}</span>
           </div>
           <div className="text-xs">
@@ -610,7 +624,7 @@ Thank you!`;
             <span>{isKh ? 'ការប្រើប្រាស់ភ្លើងសរុប' : 'Electricity Usage'}</span>
             <Zap className="size-4 text-amber-500" />
           </div>
-          <div className="text-2xl font-bold tracking-tight text-foreground font-mono">
+          <div className="text-xl font-semibold tracking-tight text-foreground font-mono">
             {stats.totalElectricityUsage} <span className="text-xs font-normal text-muted-foreground">kWh</span>
           </div>
           <div className="text-xs text-muted-foreground font-mono">
@@ -624,7 +638,7 @@ Thank you!`;
             <span>{isKh ? 'ការប្រើប្រាស់ទឹកសរុប' : 'Water Usage'}</span>
             <Droplets className="size-4 text-sky-500" />
           </div>
-          <div className="text-2xl font-bold tracking-tight text-foreground font-mono">
+          <div className="text-xl font-semibold tracking-tight text-foreground font-mono">
             {stats.totalWaterUsage} <span className="text-xs font-normal text-muted-foreground">m³</span>
           </div>
           <div className="text-xs text-muted-foreground font-mono">
@@ -652,7 +666,7 @@ Thank you!`;
               onClick={handleSavePropertySettings}
               disabled={isSavingProperty}
               className={cn(
-                "rounded-xl text-xs font-semibold h-8 transition-all cursor-pointer",
+                "rounded-xl text-xs font-semibold h-9 transition-all cursor-pointer",
                 propertySaveSuccess ? "bg-emerald-600 text-white hover:bg-emerald-700" : "bg-primary text-primary-foreground"
               )}
             >
@@ -711,7 +725,7 @@ Thank you!`;
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-foreground flex items-center justify-between">
                 <span>{isKh ? 'ថ្លៃភ្លើង EDC' : 'Electricity Tariff'}</span>
-                <Badge variant="outline" className="text-[9px]">EDC</Badge>
+                <Badge variant="outline" className="text-micro">EDC</Badge>
               </label>
               <div className="relative">
                 <Input
@@ -729,7 +743,7 @@ Thank you!`;
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-foreground flex items-center justify-between">
                 <span>{isKh ? 'ថ្លៃទឹក PPWSA' : 'Water Tariff'}</span>
-                <Badge variant="outline" className="text-[9px]">PPWSA</Badge>
+                <Badge variant="outline" className="text-micro">PPWSA</Badge>
               </label>
               <div className="relative">
                 <Input
@@ -836,7 +850,7 @@ Thank you!`;
             </span>
 
             {hasUnsavedChanges && (
-              <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1.5 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/20">
+              <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1.5 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/20">
                 <span className="size-2 rounded-full bg-amber-500 animate-ping" />
                 {isKh ? 'មានទិន្នន័យមិនទាន់រក្សាទុក' : 'Unsaved changes'}
               </span>
@@ -880,7 +894,7 @@ Thank you!`;
         {viewMode === 'table' ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-muted/40 text-[11px] font-semibold text-muted-foreground border-b border-border/60">
+              <thead className="bg-muted/40 text-xs font-semibold text-muted-foreground border-b border-border/60">
                 <tr>
                   <th className="py-3 px-4">{isKh ? 'បន្ទប់ និង អ្នកជួល' : 'Room & Tenant'}</th>
                   <th className="py-3 px-4">{isKh ? 'ថ្លៃបន្ទប់' : 'Room Rent'}</th>
@@ -929,7 +943,7 @@ Thank you!`;
                               <div className="font-semibold text-foreground text-xs leading-tight truncate">
                                 {tenantClean}
                               </div>
-                              <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1">
+                              <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
                                 <Phone className="size-2.5" />
                                 <span>{record.phone || (isKh ? 'គ្មានលេខ' : 'No phone')}</span>
                               </div>
@@ -940,7 +954,7 @@ Thank you!`;
                         {/* Room Rent */}
                         <td className="py-3 px-4 font-mono font-semibold text-foreground text-xs">
                           <div>${record.roomRentUSD.toFixed(2)}</div>
-                          <div className="text-[10px] text-muted-foreground font-normal">
+                          <div className="text-xs text-muted-foreground font-normal">
                             {Math.round(record.roomRentUSD * exchangeRate).toLocaleString()} ៛
                           </div>
                         </td>
@@ -953,7 +967,7 @@ Thank you!`;
                             return (
                               <div>
                                 <div className="flex items-center gap-2">
-                                  <span className="text-[11px] font-mono text-muted-foreground w-12 text-right">
+                                  <span className="text-xs font-mono text-muted-foreground w-12 text-right">
                                     {record.electricity.oldReading}
                                   </span>
                                   <span className="text-muted-foreground/60 text-xs">➔</span>
@@ -968,21 +982,21 @@ Thank you!`;
                                       )
                                     }
                                     className={cn(
-                                      "w-20 h-8 rounded-lg font-mono text-xs px-2.5 font-bold",
+                                      "w-20 h-9 rounded-lg font-mono text-xs px-2.5 font-bold",
                                       isElectricLower && "border-rose-500 text-rose-600 bg-rose-500/5"
                                     )}
                                     disabled={isPaid}
                                   />
-                                  <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 font-mono">
+                                  <span className="text-xs font-bold text-amber-600 dark:text-amber-400 font-mono">
                                     +{bill.electricityUsage} kWh
                                   </span>
                                   {isElectricSpike && (
-                                    <span className="text-[9px] bg-amber-500/10 text-amber-600 px-1.5 py-0.5 rounded font-semibold">
+                                    <span className="text-micro bg-amber-500/10 text-amber-600 px-1.5 py-0.5 rounded font-semibold">
                                       ⚠️ {isKh ? 'កើនខ្ពស់' : 'Spike'}
                                     </span>
                                   )}
                                 </div>
-                                <div className="flex items-center gap-2 text-[10px] font-medium font-mono mt-0.5 pl-16">
+                                <div className="flex items-center gap-2 text-xs font-medium font-mono mt-0.5 pl-16">
                                   <span className="text-muted-foreground">= {bill.electricityCostKHR.toLocaleString()} ៛</span>
                                   {isElectricLower && (
                                     <span className="text-rose-500 font-bold">⚠️ {isKh ? 'ទាបជាងមុន!' : 'Lower!'}</span>
@@ -1001,7 +1015,7 @@ Thank you!`;
                             return (
                               <div>
                                 <div className="flex items-center gap-2">
-                                  <span className="text-[11px] font-mono text-muted-foreground w-12 text-right">
+                                  <span className="text-xs font-mono text-muted-foreground w-12 text-right">
                                     {record.water.oldReading}
                                   </span>
                                   <span className="text-muted-foreground/60 text-xs">➔</span>
@@ -1016,21 +1030,21 @@ Thank you!`;
                                       )
                                     }
                                     className={cn(
-                                      "w-20 h-8 rounded-lg font-mono text-xs px-2.5 font-bold",
+                                      "w-20 h-9 rounded-lg font-mono text-xs px-2.5 font-bold",
                                       isWaterLower && "border-rose-500 text-rose-600 bg-rose-500/5"
                                     )}
                                     disabled={isPaid}
                                   />
-                                  <span className="text-[11px] font-bold text-sky-600 dark:text-sky-400 font-mono">
+                                  <span className="text-xs font-bold text-sky-600 dark:text-sky-400 font-mono">
                                     +{bill.waterUsage} m³
                                   </span>
                                   {isWaterSpike && (
-                                    <span className="text-[9px] bg-sky-500/10 text-sky-600 px-1.5 py-0.5 rounded font-semibold">
+                                    <span className="text-micro bg-sky-500/10 text-sky-600 px-1.5 py-0.5 rounded font-semibold">
                                       ⚠️ {isKh ? 'កើនខ្ពស់' : 'Spike'}
                                     </span>
                                   )}
                                 </div>
-                                <div className="flex items-center gap-2 text-[10px] font-medium font-mono mt-0.5 pl-16">
+                                <div className="flex items-center gap-2 text-xs font-medium font-mono mt-0.5 pl-16">
                                   <span className="text-muted-foreground">= {bill.waterCostKHR.toLocaleString()} ៛</span>
                                   {isWaterLower && (
                                     <span className="text-rose-500 font-bold">⚠️ {isKh ? 'ទាបជាងមុន!' : 'Lower!'}</span>
@@ -1046,7 +1060,7 @@ Thank you!`;
                           <div className="font-bold font-mono text-foreground text-sm">
                             ${bill.totalBillUSD.toFixed(2)}
                           </div>
-                          <div className="text-[10px] text-muted-foreground font-mono">
+                          <div className="text-xs text-muted-foreground font-mono">
                             {bill.totalBillKHR.toLocaleString()} ៛
                           </div>
                         </td>
@@ -1054,12 +1068,12 @@ Thank you!`;
                         {/* Status Badge */}
                         <td className="py-3 px-4">
                           {isPaid ? (
-                            <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 font-medium text-[11px] px-2 py-0.5 rounded-lg">
+                            <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 font-medium text-xs px-2 py-0.5 rounded-lg">
                               <CheckCircle2 className="size-3 mr-1" />
                               {isKh ? 'បានបង់រួច' : 'Paid'}
                             </Badge>
                           ) : (
-                            <Badge className="bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 font-medium text-[11px] px-2 py-0.5 rounded-lg">
+                            <Badge className="bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 font-medium text-xs px-2 py-0.5 rounded-lg">
                               {isKh ? 'មិនទាន់បង់' : 'Unpaid'}
                             </Badge>
                           )}
@@ -1074,7 +1088,7 @@ Thank you!`;
                                   size="sm"
                                   variant="outline"
                                   onClick={() => setSelectedRecord(record)}
-                                  className="rounded-xl text-xs font-semibold h-8 border-border/80 hover:bg-primary/5 hover:text-primary cursor-pointer gap-1"
+                                  className="rounded-xl text-xs font-semibold h-9 border-border/80 hover:bg-primary/5 hover:text-primary cursor-pointer gap-1"
                                 >
                                   <Receipt className="size-3.5 text-primary" />
                                   <span>{isKh ? 'វិក្កយបត្រ' : 'Invoice'}</span>
@@ -1083,7 +1097,7 @@ Thank you!`;
                                   size="icon"
                                   variant="ghost"
                                   onClick={() => handleMarkAsUnpaid(record.id)}
-                                  className="rounded-xl size-8 text-muted-foreground hover:text-rose-600 cursor-pointer"
+                                  className="rounded-xl size-9 text-muted-foreground hover:text-rose-600 cursor-pointer"
                                   title={isKh ? 'ប្តូរជាមិនទាន់បង់' : 'Mark as Unpaid'}
                                 >
                                   <RotateCcw className="size-3" />
@@ -1095,7 +1109,7 @@ Thank you!`;
                                 <Button
                                   size="sm"
                                   onClick={() => handleMarkAsPaid(record.id)}
-                                  className="rounded-xl text-xs font-bold h-8 bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs gap-1 px-2.5 cursor-pointer"
+                                  className="rounded-xl text-xs font-bold h-9 bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs gap-1 px-2.5 cursor-pointer"
                                 >
                                   <Check className="size-3.5" />
                                   <span>{isKh ? 'បង់រួច' : 'Mark Paid'}</span>
@@ -1106,7 +1120,7 @@ Thank you!`;
                                   size="sm"
                                   variant="outline"
                                   onClick={() => setSelectedRecord(record)}
-                                  className="rounded-xl text-xs font-semibold h-8 border-border/80 hover:bg-primary/5 hover:text-primary cursor-pointer gap-1"
+                                  className="rounded-xl text-xs font-semibold h-9 border-border/80 hover:bg-primary/5 hover:text-primary cursor-pointer gap-1"
                                 >
                                   <QrCode className="size-3.5 text-primary" />
                                   <span>{isKh ? 'KHQR' : 'Invoice'}</span>
@@ -1154,12 +1168,12 @@ Thank you!`;
                     </div>
 
                     {isPaid ? (
-                      <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 font-medium text-[11px] px-2 py-0.5 rounded-lg">
+                      <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 font-medium text-xs px-2 py-0.5 rounded-lg">
                         <CheckCircle2 className="size-3 mr-1" />
                         {isKh ? 'បានបង់រួច' : 'Paid'}
                       </Badge>
                     ) : (
-                      <Badge className="bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 font-medium text-[11px] px-2 py-0.5 rounded-lg">
+                      <Badge className="bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 font-medium text-xs px-2 py-0.5 rounded-lg">
                         {isKh ? 'មិនទាន់បង់' : 'Unpaid'}
                       </Badge>
                     )}
@@ -1177,7 +1191,7 @@ Thank you!`;
                         <Zap className="size-3.5" />
                         <span>{isKh ? 'កុងទ័រភ្លើង' : 'Electricity'}</span>
                       </span>
-                      <span className="font-mono text-muted-foreground text-[11px]">
+                      <span className="font-mono text-muted-foreground text-xs">
                         {record.electricity.oldReading} ➔
                       </span>
                     </div>
@@ -1192,14 +1206,14 @@ Thank you!`;
                             Number(e.target.value)
                           )
                         }
-                        className="h-8 rounded-lg font-mono text-xs px-2.5 font-bold w-24"
+                        className="h-9 rounded-lg font-mono text-xs px-2.5 font-bold w-24"
                         disabled={isPaid}
                       />
                       <div className="text-right font-mono">
                         <div className="text-xs font-bold text-amber-600 dark:text-amber-400">
                           +{bill.electricityUsage} kWh
                         </div>
-                        <div className="text-[10px] text-muted-foreground">
+                        <div className="text-xs text-muted-foreground">
                           {bill.electricityCostKHR.toLocaleString()} ៛
                         </div>
                       </div>
@@ -1213,7 +1227,7 @@ Thank you!`;
                         <Droplets className="size-3.5" />
                         <span>{isKh ? 'កុងទ័រទឹក' : 'Water'}</span>
                       </span>
-                      <span className="font-mono text-muted-foreground text-[11px]">
+                      <span className="font-mono text-muted-foreground text-xs">
                         {record.water.oldReading} ➔
                       </span>
                     </div>
@@ -1228,14 +1242,14 @@ Thank you!`;
                             Number(e.target.value)
                           )
                         }
-                        className="h-8 rounded-lg font-mono text-xs px-2.5 font-bold w-24"
+                        className="h-9 rounded-lg font-mono text-xs px-2.5 font-bold w-24"
                         disabled={isPaid}
                       />
                       <div className="text-right font-mono">
                         <div className="text-xs font-bold text-sky-600 dark:text-sky-400">
                           +{bill.waterUsage} m³
                         </div>
-                        <div className="text-[10px] text-muted-foreground">
+                        <div className="text-xs text-muted-foreground">
                           {bill.waterCostKHR.toLocaleString()} ៛
                         </div>
                       </div>
@@ -1244,13 +1258,13 @@ Thank you!`;
 
                   <div className="pt-2 border-t border-border/40 flex items-center justify-between">
                     <div>
-                      <div className="text-[10px] uppercase font-bold text-muted-foreground">
+                      <div className="text-micro uppercase font-bold text-muted-foreground">
                         {isKh ? 'សរុបត្រូវបង់' : 'Total Due'}
                       </div>
                       <div className="text-lg font-bold font-mono text-foreground leading-tight">
                         ${bill.totalBillUSD.toFixed(2)}
                       </div>
-                      <div className="text-[10px] text-muted-foreground font-mono">
+                      <div className="text-xs text-muted-foreground font-mono">
                         {bill.totalBillKHR.toLocaleString()} ៛
                       </div>
                     </div>
@@ -1260,7 +1274,7 @@ Thank you!`;
                         <Button
                           size="sm"
                           onClick={() => handleMarkAsPaid(record.id)}
-                          className="rounded-xl text-xs font-bold h-8 bg-emerald-600 hover:bg-emerald-700 text-white gap-1 px-3 cursor-pointer"
+                          className="rounded-xl text-xs font-bold h-9 bg-emerald-600 hover:bg-emerald-700 text-white gap-1 px-3 cursor-pointer"
                         >
                           <Check className="size-3" />
                           <span>{isKh ? 'បង់រួច' : 'Mark Paid'}</span>
@@ -1270,7 +1284,7 @@ Thank you!`;
                         size="sm"
                         variant="outline"
                         onClick={() => setSelectedRecord(record)}
-                        className="rounded-xl text-xs font-semibold h-8 border-border/80 hover:bg-primary/5 cursor-pointer"
+                        className="rounded-xl text-xs font-semibold h-9 border-border/80 hover:bg-primary/5 cursor-pointer"
                       >
                         <QrCode className="size-3.5 text-primary mr-1" />
                         <span>{isKh ? 'KHQR' : 'Invoice'}</span>
@@ -1291,7 +1305,7 @@ Thank you!`;
             {/* Modal Header */}
             <div className="p-5 pb-4 border-b border-border/40 flex items-start justify-between bg-muted/20">
               <div>
-                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                <span className="text-micro font-semibold text-muted-foreground uppercase tracking-wider">
                   {displayPropertyName}
                 </span>
                 <h3 className="text-base font-bold text-foreground mt-0.5">
@@ -1303,7 +1317,7 @@ Thank you!`;
               </div>
               <Badge
                 className={cn(
-                  "text-[10px] font-semibold border px-2 py-0.5 rounded-lg",
+                  "text-xs font-semibold border px-2 py-0.5 rounded-lg",
                   selectedRecord.status === 'Paid'
                     ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
                     : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
@@ -1359,7 +1373,7 @@ Thank you!`;
                         <div className="text-lg font-bold text-primary font-mono leading-none">
                           ${b.totalBillUSD.toFixed(2)}
                         </div>
-                        <div className="text-[10px] font-normal text-muted-foreground font-mono mt-0.5">
+                        <div className="text-xs font-normal text-muted-foreground font-mono mt-0.5">
                           ≈ {b.totalBillKHR.toLocaleString()} ៛
                         </div>
                       </div>
@@ -1385,7 +1399,7 @@ Thank you!`;
                     </div>
                   </div>
                 ) : (
-                  <p className="text-[11px] text-muted-foreground py-6">
+                  <p className="text-xs text-muted-foreground py-6">
                     {isKh
                       ? 'សូមកំណត់គណនី ABA នៅក្នុងការកំណត់ ដើម្បីបង្កើតកូដ KHQR'
                       : 'Set your ABA account in Settings to generate a KHQR code'}
@@ -1395,7 +1409,7 @@ Thank you!`;
                 <div className="font-mono font-bold text-xs text-foreground uppercase tracking-wider">
                   {propertyInfo.abaAccountName || '—'}
                 </div>
-                <div className="flex items-center justify-center gap-1.5 text-[11px] font-mono text-muted-foreground">
+                <div className="flex items-center justify-center gap-1.5 text-xs font-mono text-muted-foreground">
                   <span>{propertyInfo.abaAccountNumber || '—'}</span>
                   <button
                     onClick={() => copyAccountNumber(propertyInfo.abaAccountNumber)}

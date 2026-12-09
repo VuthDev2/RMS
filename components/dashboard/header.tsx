@@ -166,7 +166,7 @@ export function Header({
               </span>
               <span className="font-mono font-bold text-primary">{openTickets}</span>
             </a>
-            <p className="text-[11px] text-muted-foreground pt-1">
+            <p className="text-xs text-muted-foreground pt-1">
               {language === 'kh'
                 ? 'លេខទាំងនេះគណនាពីទិន្នន័យខែនេះ។'
                 : 'Counts are computed from this month’s data.'}
@@ -253,7 +253,7 @@ export function Header({
                 {searchPrompt}
               </span>
             </div>
-            <kbd className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border border-border bg-muted/60 text-[10px] font-mono text-muted-foreground shrink-0">
+            <kbd className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border border-border bg-muted/60 text-xs font-mono text-muted-foreground shrink-0">
               <Command className="size-2.5" /> K
             </kbd>
           </button>
@@ -315,7 +315,7 @@ export function Header({
                   <p className="text-xs font-semibold leading-tight text-foreground">
                     {displayName}
                   </p>
-                  <p className="text-[10px] text-muted-foreground font-medium">
+                  <p className="text-xs text-muted-foreground font-medium">
                     {userEmail || (isAdmin ? (language === 'kh' ? 'ម្ចាស់ផ្ទះ' : 'Landlord') : isChef ? 'Chef' : 'Resident')}
                   </p>
                 </div>

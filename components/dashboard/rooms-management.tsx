@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { currentBillingMonth } from '@/lib/billing';
 import { loadPortalLinks, getPortalLink } from '@/lib/portal/links';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import { Search, Grid3x3, List, Plus, Building2, Users, CheckCircle2, Home, Zap, Edit2, Trash2, MoreHorizontal, DollarSign, Phone, Loader2, Droplets, Receipt, QrCode, Share2, Copy, Check, Clock, UserPlus, Send, LogOut, Eye, Printer, FileText, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,6 +12,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/contexts/language-context';
+import { useConfirm } from '@/contexts/confirm-context';
 import { LoadingStatus } from '@/components/system/loading-status';
 import {
   Dialog,
@@ -78,6 +80,7 @@ export function RoomsManagement({
   rooms?: any[];
 } = {}) {
   const { t, language } = useLanguage();
+  const confirm = useConfirm();
   const [rooms, setRooms] = useState<RoomRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [exchangeRate, setExchangeRate] = useState(4100);
@@ -340,6 +343,12 @@ export function RoomsManagement({
       if (invoiceModalRoom && invoiceModalRoom.id === room.id) {
         setInvoiceModalRoom({ ...invoiceModalRoom, invoiceStatus: nextStatus });
       }
+      toast.success(
+        language === 'kh'
+          ? (nextStatus === 'paid' ? 'បានសម្គាល់ថាបានបង់ប្រាក់' : 'បានសម្គាល់ថាមិនទាន់បង់')
+          : (nextStatus === 'paid' ? 'Marked as paid' : 'Marked as unpaid'),
+        { description: room.roomNumber }
+      );
     } catch (err) {
       console.error(err);
     }
@@ -351,21 +360,30 @@ export function RoomsManagement({
       language === 'kh'
         ? `តើអ្នកពិតជាចង់លុបបន្ទប់ "${roomNumber}" មែនទេ? វិក្កយបត្រ និងទិន្នន័យចាស់ៗទាំងអស់នឹងត្រូវលុប។`
         : `Are you sure you want to delete Room "${roomNumber}"? All historical invoices will be removed.`;
-    if (!confirm(confirmMsg)) return;
+    const ok = await confirm({
+      title: language === 'kh' ? 'លុបបន្ទប់នេះ?' : 'Delete this room?',
+      message: confirmMsg,
+      confirmLabel: language === 'kh' ? 'លុប' : 'Delete',
+      destructive: true,
+    });
+    if (!ok) return;
 
     try {
       const res = await fetch(`/api/rooms/${roomId}`, { method: 'DELETE' });
       if (res.ok) {
         setRooms(prev => prev.filter(r => r.id !== roomId));
+        toast.success(
+          language === 'kh' ? `បានលុបបន្ទប់ ${roomNumber}` : `Room ${roomNumber} deleted`
+        );
         return;
       }
       const data = await res.json().catch(() => ({}));
       if (res.status === 409) {
-        alert(language === 'kh'
+        toast.error(language === 'kh'
           ? 'បន្ទប់នេះនៅមានអ្នកជួលស្នាក់នៅ — សូមផ្លាស់អ្នកជួលចេញជាមុនសិន។'
           : (data.error || 'This room still has an active tenant. Move the tenant out first.'));
       } else {
-        alert(data.error || (language === 'kh' ? 'មិនអាចលុបបន្ទប់បានទេ' : 'Could not delete the room'));
+        toast.error(data.error || (language === 'kh' ? 'មិនអាចលុបបន្ទប់បានទេ' : 'Could not delete the room'));
       }
     } catch (err) {
       console.error(err);
@@ -420,9 +438,12 @@ export function RoomsManagement({
       if (res.ok) {
         setIsAddRoomOpen(false);
         fetchRooms();
+        toast.success(editRoomModal
+          ? (language === 'kh' ? 'បានធ្វើបច្ចុប្បន្នភាពបន្ទប់' : 'Room updated')
+          : (language === 'kh' ? 'បានបន្ថែមបន្ទប់ថ្មី' : 'Room added'));
       } else {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || (language === 'kh'
+        toast.error(data.error || (language === 'kh'
           ? 'មិនអាចរក្សាទុកបន្ទប់បានទេ — សូមពិនិត្យព័ត៌មានម្តងទៀត'
           : 'Could not save the room — please check the details'));
       }
@@ -458,6 +479,7 @@ export function RoomsManagement({
         setCheckinPhone('');
         setCheckinTelegram('');
         fetchRooms();
+        toast.success(language === 'kh' ? 'បានចុះឈ្មោះអ្នកជួលថ្មី' : 'Tenant checked in');
       }
     } catch (err) {
       console.error(err);
@@ -528,7 +550,7 @@ Thank you!`;
   const handleCopyPortalLink = async (room: RoomRecord) => {
     const link = await resolvePortalLink(room);
     if (!link) {
-      alert(language === 'kh'
+      toast.error(language === 'kh'
         ? 'មិនអាចបង្កើតតំណផតថលសម្រាប់បន្ទប់នេះបានទេ — សូមព្យាយាមម្តងទៀត'
         : 'Could not create this room\u2019s portal link — please try again');
       return;
@@ -553,7 +575,7 @@ Thank you!`;
     const portalUrl = await resolvePortalLink(room);
     if (!portalUrl) {
       printWindow.close();
-      alert(language === 'kh'
+      toast.error(language === 'kh'
         ? 'មិនអាចបង្កើតតំណផតថលសម្រាប់បន្ទប់នេះបានទេ — សូមព្យាយាមម្តងទៀត'
         : 'Could not create this room\u2019s portal link — please try again');
       return;
@@ -565,7 +587,7 @@ Thank you!`;
       <html>
         <head>
           <meta charset="utf-8" />
-          <title>Dormify - Door QR Card - Room ${room.roomNumber}</title>
+          <title>BONTOB - Door QR Card - Room ${room.roomNumber}</title>
           <style>
             @import url('https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap');
             @page {
@@ -703,8 +725,8 @@ Thank you!`;
         </head>
         <body>
           <div class="card">
-            <div class="brand-badge">DORMIFY SYSTEM</div>
-            <div class="property-name">${propertyName || "Dormify"}</div>
+            <div class="brand-badge">BONTOB SYSTEM</div>
+            <div class="property-name">${propertyName || "BONTOB"}</div>
             <div class="property-sub">${propertyDistrict || ""}</div>
 
             <div class="room-banner">
@@ -781,6 +803,7 @@ Thank you!`;
       if (res.ok) {
         setQuickMeterRoom(null);
         fetchRooms();
+        toast.success(language === 'kh' ? 'បានរក្សាទុកការអានម៉ែត្រ' : 'Meter reading saved');
       }
     } catch (err) {
       console.error(err);
@@ -801,13 +824,19 @@ Thank you!`;
   const handleConfirmMoveOut = async () => {
     if (!moveOutModalRoom) return;
     if (!moveOutModalRoom.tenantId) {
-      alert(language === 'kh' ? 'បន្ទប់នេះមិនទាន់មានអ្នកជួលទេ' : 'No tenant assigned to this room.');
+      toast.warning(language === 'kh' ? 'បន្ទប់នេះមិនទាន់មានអ្នកជួលទេ' : 'No tenant assigned to this room.');
       return;
     }
     const confirmMsg = language === 'kh'
       ? `តើអ្នកពិតជាចង់បញ្ចប់កិច្ចសន្យា និងរើចេញសម្រាប់បន្ទប់ ${moveOutModalRoom.roomNumber} មែនទេ? បន្ទប់នឹងត្រូវដាក់ជាទំនេរភ្លាមៗ។`
       : `Are you sure you want to finalize checkout and vacate Room ${moveOutModalRoom.roomNumber}?`;
-    if (!confirm(confirmMsg)) return;
+    const ok = await confirm({
+      title: language === 'kh' ? 'បញ្ចប់កិច្ចសន្យា?' : 'Finalize checkout?',
+      message: confirmMsg,
+      confirmLabel: language === 'kh' ? 'រើចេញ' : 'Check out',
+      destructive: true,
+    });
+    if (!ok) return;
 
     setMoveOutSubmitting(true);
     try {
@@ -818,6 +847,7 @@ Thank you!`;
         setMoveOutModalRoom(null);
         fetchRooms();
         window.dispatchEvent(new Event('resident-updated'));
+        toast.success(language === 'kh' ? 'បានបញ្ចប់កិច្ចសន្យា និងរើចេញរួចរាល់' : 'Checkout completed');
       }
     } catch (err) {
       console.error(err);
@@ -855,10 +885,10 @@ Thank you!`;
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-border/40">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-xl font-bold tracking-tight text-foreground">
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
               {t.rooms_title}
             </h1>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-muted text-muted-foreground border border-border">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-muted text-muted-foreground border border-border">
               <Building2 className="size-3 text-primary" />
               {t.dash_property_badge}
             </span>
@@ -872,7 +902,7 @@ Thank you!`;
           <Button
             size="sm"
             onClick={handleOpenAddRoom}
-            className="rounded-lg h-8.5 px-3.5 font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-2xs text-xs gap-1.5 cursor-pointer"
+            className="rounded-lg h-9 px-3.5 font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-2xs text-xs gap-1.5 cursor-pointer"
           >
             <Plus className="size-3.5" /> {t.rooms_btn_add}
           </Button>
@@ -887,7 +917,7 @@ Thank you!`;
             <span>{t.rooms_kpi_total}</span>
             <Building2 className="size-3.5 text-muted-foreground" />
           </div>
-          <div className="text-xl font-bold tracking-tight text-foreground">
+          <div className="text-xl font-semibold tracking-tight text-foreground">
             {stats.total} <span className="text-xs font-normal text-muted-foreground">{t.unit}</span>
           </div>
           <div className="text-xs text-muted-foreground">
@@ -901,7 +931,7 @@ Thank you!`;
             <span>{t.rooms_kpi_revenue}</span>
             <DollarSign className="size-3.5 text-emerald-600" />
           </div>
-          <div className="text-xl font-bold tracking-tight text-foreground font-mono">
+          <div className="text-xl font-semibold tracking-tight text-foreground font-mono">
             ${stats.totalBaseRentUsd.toFixed(2)}
           </div>
           <div className="text-xs font-mono text-muted-foreground">
@@ -915,7 +945,7 @@ Thank you!`;
             <span>{t.rooms_kpi_paid}</span>
             <CheckCircle2 className="size-3.5 text-blue-600" />
           </div>
-          <div className="text-xl font-bold tracking-tight text-foreground font-mono">
+          <div className="text-xl font-semibold tracking-tight text-foreground font-mono">
             {stats.paidCount} <span className="text-xs font-normal text-muted-foreground">/ {stats.occupied} {t.unit}</span>
           </div>
           <div className="text-xs text-muted-foreground">
@@ -937,7 +967,7 @@ Thank you!`;
             <span>{t.rooms_kpi_meters}</span>
             <Zap className="size-3.5 text-muted-foreground" />
           </div>
-          <div className="text-xl font-bold tracking-tight text-foreground font-mono">
+          <div className="text-xl font-semibold tracking-tight text-foreground font-mono">
             {stats.metersRecordedCount} <span className="text-xs font-normal text-muted-foreground">/ {stats.occupied} {t.unit}</span>
           </div>
           <div className="text-xs text-muted-foreground font-mono">
@@ -1049,7 +1079,7 @@ Thank you!`;
 
       {/* Main Rooms Content */}
       {filteredRooms.length === 0 ? (
-        <Card className="p-12 border-border/80 bg-card rounded-2xl flex flex-col items-center justify-center text-center space-y-2 shadow-xs">
+        <Card className="p-12 border-border/80 bg-card rounded-xl flex flex-col items-center justify-center text-center space-y-2 shadow-xs">
           <Building2 className="size-8 text-muted-foreground" />
           <p className="text-sm font-semibold text-foreground">
             {language === 'kh' ? 'មិនមានបន្ទប់ត្រូវនឹងលក្ខខណ្ឌស្វែងរកទេ' : 'No rooms match your filter'}
@@ -1092,14 +1122,14 @@ Thank you!`;
                             <Eye className="size-3.5 text-primary opacity-0 group-hover/title:opacity-100 transition-opacity" />
                           </h3>
                         </button>
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           {getFloorLabel(room.floor)} · {getRoomTypeLabel(room.roomType)}
                         </p>
                       </div>
 
                       <div className="flex items-center gap-1.5">
                         <span className={cn(
-                          "text-[11px] font-semibold px-2 py-0.5 rounded-md border",
+                          "text-xs font-semibold px-2 py-0.5 rounded-md border",
                           isOccupied
                             ? "bg-primary/10 text-primary border-primary/20"
                             : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
@@ -1168,7 +1198,7 @@ Thank you!`;
                           {/* Tenant Info & Rent */}
                           <div className="flex items-center justify-between text-xs">
                             <div className="min-w-0 pr-2">
-                              <div className="text-[10px] uppercase font-semibold text-muted-foreground">
+                              <div className="text-micro uppercase font-semibold text-muted-foreground">
                                 {t.rooms_col_tenant}
                               </div>
                               <div className="font-semibold text-foreground truncate mt-0.5">
@@ -1176,20 +1206,20 @@ Thank you!`;
                               </div>
                               <a
                                 href={`tel:${room.tenantPhone}`}
-                                className="text-[11px] text-muted-foreground hover:text-primary transition-colors flex items-center gap-1 mt-0.5 font-mono"
+                                className="text-xs text-muted-foreground hover:text-primary transition-colors flex items-center gap-1 mt-0.5 font-mono"
                               >
                                 <Phone className="size-3" /> {room.tenantPhone}
                               </a>
                             </div>
 
                             <div className="text-right shrink-0">
-                              <div className="text-[10px] uppercase font-semibold text-muted-foreground">
+                              <div className="text-micro uppercase font-semibold text-muted-foreground">
                                 {t.rooms_col_rent}
                               </div>
                               <div className="font-bold text-sm text-foreground font-mono mt-0.5">
                                 ${room.priceUsd.toFixed(2)}
                               </div>
-                              <div className="text-[10px] text-muted-foreground font-mono">
+                              <div className="text-xs text-muted-foreground font-mono">
                                 ≈ {(room.priceUsd * exchangeRate).toLocaleString()} ៛
                               </div>
                             </div>
@@ -1199,7 +1229,7 @@ Thank you!`;
                           <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/60 text-xs">
                             {/* Monthly Bill */}
                             <div className="space-y-0.5">
-                              <span className="text-[10px] text-muted-foreground block">{language === 'kh' ? 'វិក្កយបត្រខែនេះ' : 'Monthly Bill'}</span>
+                              <span className="text-xs text-muted-foreground block">{language === 'kh' ? 'វិក្កយបត្រខែនេះ' : 'Monthly Bill'}</span>
                               <div className="flex items-center gap-1.5">
                                 <span className={cn(
                                   "size-2 rounded-full shrink-0",
@@ -1211,7 +1241,7 @@ Thank you!`;
                               </div>
                               <div className="flex items-center justify-between">
                                 <span className={cn(
-                                  "text-[10px] font-semibold",
+                                  "text-xs font-semibold",
                                   isPaid ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
                                 )}>
                                   {isPaid ? t.rooms_bill_paid : t.rooms_bill_unpaid}
@@ -1220,7 +1250,7 @@ Thank you!`;
                                 {!isPaid && (
                                   <button
                                     onClick={() => handleTogglePaid(room)}
-                                    className="text-[10px] font-medium text-primary hover:underline cursor-pointer"
+                                    className="text-xs font-medium text-primary hover:underline cursor-pointer"
                                   >
                                     {language === 'kh' ? 'កត់បង់' : 'Paid'}
                                   </button>
@@ -1235,17 +1265,17 @@ Thank you!`;
                               className="text-left space-y-0.5 group cursor-pointer hover:opacity-80 transition-opacity"
                               title={language === 'kh' ? 'ចុចដើម្បីកត់កុងទ័របន្ទប់នេះ' : 'Click to enter meter reading'}
                             >
-                              <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                              <div className="flex items-center justify-between text-xs text-muted-foreground">
                                 <span>{language === 'kh' ? 'កុងទ័រប្រើប្រាស់' : 'Meters'}</span>
                                 <span className="text-amber-600 dark:text-amber-400 font-medium group-hover:underline flex items-center gap-0.5">
                                   <Zap className="size-2.5" />
                                   {language === 'kh' ? 'កត់លេខ' : 'Edit'}
                                 </span>
                               </div>
-                              <div className="font-medium text-foreground text-[11px] font-mono">
+                              <div className="font-medium text-foreground text-xs font-mono">
                                 ⚡ +{room.electricUsed || 0} kWh
                               </div>
-                              <div className="font-medium text-muted-foreground text-[11px] font-mono">
+                              <div className="font-medium text-muted-foreground text-xs font-mono">
                                 💧 +{room.waterUsed || 0} m³
                               </div>
                             </button>
@@ -1269,7 +1299,7 @@ Thank you!`;
                               setCheckInModalRoom(room);
                               setCheckinDeposit(String(room.priceUsd));
                             }}
-                            className="w-full h-8.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-2xs gap-1.5 cursor-pointer"
+                            className="w-full h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-2xs gap-1.5 cursor-pointer"
                           >
                             <UserPlus className="size-3.5" /> {t.rooms_btn_checkin}
                           </Button>
@@ -1285,7 +1315,7 @@ Thank you!`;
                             <Button
                               size="sm"
                               onClick={() => handleTogglePaid(room)}
-                              className="h-8 px-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1 flex-1 shadow-2xs cursor-pointer"
+                              className="h-9 px-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1 flex-1 shadow-2xs cursor-pointer"
                             >
                               <CheckCircle2 className="size-3.5" />
                               {language === 'kh' ? 'ទទួលប្រាក់' : 'Mark Paid'}
@@ -1300,7 +1330,7 @@ Thank you!`;
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="w-full h-8 px-2 rounded-xl text-xs font-medium text-primary border-primary/30 hover:bg-primary/5 gap-1 cursor-pointer"
+                                className="w-full h-9 px-2 rounded-xl text-xs font-medium text-primary border-primary/30 hover:bg-primary/5 gap-1 cursor-pointer"
                               >
                                 <Send className="size-3" />
                                 {language === 'kh' ? 'រំលឹក' : 'Remind'}
@@ -1311,7 +1341,7 @@ Thank you!`;
                               variant="outline"
                               size="sm"
                               onClick={() => setInvoiceModalRoom(room)}
-                              className="h-8 px-2.5 rounded-xl text-xs font-medium border-border hover:bg-muted/50 gap-1 cursor-pointer shrink-0"
+                              className="h-9 px-2.5 rounded-xl text-xs font-medium border-border hover:bg-muted/50 gap-1 cursor-pointer shrink-0"
                               title={language === 'kh' ? 'វិក្កយបត្រ & ABA KHQR' : 'Invoice & KHQR'}
                             >
                               <QrCode className="size-3.5 text-primary" />
@@ -1323,7 +1353,7 @@ Thank you!`;
                               variant="outline"
                               size="sm"
                               onClick={() => setInvoiceModalRoom(room)}
-                              className="h-8 px-2.5 rounded-xl text-xs font-medium border-border hover:bg-muted/50 gap-1.5 flex-1 cursor-pointer"
+                              className="h-9 px-2.5 rounded-xl text-xs font-medium border-border hover:bg-muted/50 gap-1.5 flex-1 cursor-pointer"
                             >
                               <Receipt className="size-3.5 text-primary" />
                               {language === 'kh' ? 'វិក្កយបត្រ & KHQR' : 'Invoice & KHQR'}
@@ -1333,7 +1363,7 @@ Thank you!`;
                               variant="ghost"
                               size="sm"
                               onClick={() => handleCopyInvoice(room)}
-                              className="h-8 px-2.5 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground gap-1 cursor-pointer"
+                              className="h-9 px-2.5 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground gap-1 cursor-pointer"
                             >
                               <Copy className="size-3" />
                               {language === 'kh' ? 'ចម្លង' : 'Copy'}
@@ -1350,7 +1380,7 @@ Thank you!`;
 
           {/* LIST / TABLE VIEW */}
           {viewMode === 'list' && (
-            <Card className="border border-border/80 rounded-2xl bg-card shadow-xs overflow-hidden">
+            <Card className="border border-border/80 rounded-xl bg-card shadow-xs overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm border-collapse">
                   <thead>
@@ -1397,7 +1427,7 @@ Thank you!`;
                             {isOccupied ? (
                               <div>
                                 <div className="font-semibold">{formatLocalizedName(room.tenantName, language === 'kh')}</div>
-                                <div className="text-muted-foreground text-[11px]">{room.tenantPhone}</div>
+                                <div className="text-muted-foreground text-xs">{room.tenantPhone}</div>
                               </div>
                             ) : (
                               <span className="text-emerald-600 font-normal">
@@ -1423,7 +1453,7 @@ Thank you!`;
                             {isOccupied ? (
                               <Badge
                                 className={cn(
-                                  "text-[10px] font-semibold border px-2 py-0.5 rounded-lg",
+                                  "text-xs font-semibold border px-2 py-0.5 rounded-lg",
                                   isPaid
                                     ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
                                     : "bg-rose-500/10 text-rose-600 border-rose-500/20"
@@ -1432,7 +1462,7 @@ Thank you!`;
                                 {isPaid ? `បានបង់ $${room.invoiceTotalUsd?.toFixed(2)}` : `ជំពាក់ $${room.invoiceTotalUsd?.toFixed(2)}`}
                               </Badge>
                             ) : (
-                              <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                              <Badge variant="outline" className="text-xs text-muted-foreground">
                                 {t.vacant}
                               </Badge>
                             )}
@@ -1549,9 +1579,9 @@ Thank you!`;
                 </div>
 
                 <div className="text-right">
-                  <div className="text-[10px] uppercase font-semibold text-muted-foreground">{language === 'kh' ? 'ថ្លៃបន្ទប់គោល' : 'Base Rent'}</div>
+                  <div className="text-micro uppercase font-semibold text-muted-foreground">{language === 'kh' ? 'ថ្លៃបន្ទប់គោល' : 'Base Rent'}</div>
                   <div className="text-xl font-bold font-mono text-foreground">${room360Modal.priceUsd.toFixed(2)}</div>
-                  <div className="text-[10px] text-muted-foreground font-mono">≈ {(room360Modal.priceUsd * exchangeRate).toLocaleString()} ៛</div>
+                  <div className="text-xs text-muted-foreground font-mono">≈ {(room360Modal.priceUsd * exchangeRate).toLocaleString()} ៛</div>
                 </div>
               </div>
 
@@ -1587,7 +1617,7 @@ Thank you!`;
                       <div className="p-4 rounded-xl border border-border/80 bg-muted/20 space-y-3 text-xs">
                         <div className="flex items-center justify-between">
                           <div>
-                            <span className="text-[11px] text-muted-foreground block">{language === 'kh' ? 'ឈ្មោះអ្នកជួលបច្ចុប្បន្ន' : 'Current Resident'}</span>
+                            <span className="text-xs text-muted-foreground block">{language === 'kh' ? 'ឈ្មោះអ្នកជួលបច្ចុប្បន្ន' : 'Current Resident'}</span>
                             <h4 className="text-sm font-bold text-foreground">
                               {formatLocalizedName(room360Modal.tenantName, language === 'kh')}
                             </h4>
@@ -1624,15 +1654,15 @@ Thank you!`;
 
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 border-t border-border/40">
                           <div>
-                            <span className="text-[11px] text-muted-foreground block">{language === 'kh' ? 'ថ្ងៃចូលស្នាក់នៅ' : 'Move-in Date'}</span>
+                            <span className="text-xs text-muted-foreground block">{language === 'kh' ? 'ថ្ងៃចូលស្នាក់នៅ' : 'Move-in Date'}</span>
                             <span className="font-semibold text-foreground">{room360Modal.tenantStartDate || '—'}</span>
                           </div>
                           <div>
-                            <span className="text-[11px] text-muted-foreground block">{language === 'kh' ? 'កាលបរិច្ឆេទផុតកំណត់' : 'Lease Expiry'}</span>
+                            <span className="text-xs text-muted-foreground block">{language === 'kh' ? 'កាលបរិច្ឆេទផុតកំណត់' : 'Lease Expiry'}</span>
                             <span className="font-semibold text-foreground">{room360Modal.tenantLeaseEnd || '—'}</span>
                           </div>
                           <div>
-                            <span className="text-[11px] text-muted-foreground block">{language === 'kh' ? 'ប្រាក់កក់ធានា (Deposit)' : 'Security Deposit'}</span>
+                            <span className="text-xs text-muted-foreground block">{language === 'kh' ? 'ប្រាក់កក់ធានា (Deposit)' : 'Security Deposit'}</span>
                             <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">
                               ${(room360Modal.tenantDepositUsd || room360Modal.priceUsd).toFixed(2)} (≈ {((room360Modal.tenantDepositUsd || room360Modal.priceUsd) * exchangeRate).toLocaleString()} ៛)
                             </span>
@@ -1645,7 +1675,7 @@ Thank you!`;
                         <div className="flex items-center gap-2">
                           <a
                             href="/dashboard/residents"
-                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold bg-primary/10 text-primary hover:bg-primary/20 border border-primary/20 transition-all cursor-pointer"
+                            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-semibold bg-primary/10 text-primary hover:bg-primary/20 border border-primary/20 transition-all cursor-pointer"
                           >
                             <ExternalLink className="size-3.5" />
                             {language === 'kh' ? 'មើលកំណត់ត្រាអ្នកជួល' : 'View tenant record'}
@@ -1659,7 +1689,7 @@ Thank you!`;
                             setRoom360Modal(null);
                             handleOpenMoveOut(r);
                           }}
-                          className="h-8 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 border-rose-500/30 cursor-pointer"
+                          className="h-9 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 border-rose-500/30 cursor-pointer"
                         >
                           <LogOut className="size-3.5 mr-1" />
                           {language === 'kh' ? 'ទូទាត់ប្រាក់កក់ពេលចេញ' : 'Move-Out Settlement'}
@@ -1703,7 +1733,7 @@ Thank you!`;
                           <Zap className="size-4" />
                           {language === 'kh' ? 'កុងទ័រភ្លើង (EDC)' : 'Electricity'}
                         </span>
-                        <span className="text-[11px] font-mono">{electricRateKhr.toLocaleString()} ៛/kWh</span>
+                        <span className="text-xs font-mono">{electricRateKhr.toLocaleString()} ៛/kWh</span>
                       </div>
                       <div className="space-y-1 pt-1">
                         <div className="flex justify-between text-muted-foreground">
@@ -1718,7 +1748,7 @@ Thank you!`;
                           <span>{language === 'kh' ? 'ប្រើប្រាស់' : 'Usage'}:</span>
                           <span className="font-mono text-amber-600 dark:text-amber-400">+{(room360Modal.electricUsed ?? 0)} kWh</span>
                         </div>
-                        <div className="flex justify-between font-mono text-[11px] text-muted-foreground">
+                        <div className="flex justify-between font-mono text-xs text-muted-foreground">
                           <span>{language === 'kh' ? 'ទឹកប្រាក់' : 'Cost'}:</span>
                           <span>{(((room360Modal.electricUsed ?? 0)) * electricRateKhr).toLocaleString()} ៛ (${((((room360Modal.electricUsed ?? 0)) * electricRateKhr) / exchangeRate).toFixed(2)})</span>
                         </div>
@@ -1732,7 +1762,7 @@ Thank you!`;
                           <Droplets className="size-4" />
                           {language === 'kh' ? 'កុងទ័រទឹក (PPWSA)' : 'Water'}
                         </span>
-                        <span className="text-[11px] font-mono">{waterRateKhr.toLocaleString()} ៛/m³</span>
+                        <span className="text-xs font-mono">{waterRateKhr.toLocaleString()} ៛/m³</span>
                       </div>
                       <div className="space-y-1 pt-1">
                         <div className="flex justify-between text-muted-foreground">
@@ -1747,7 +1777,7 @@ Thank you!`;
                           <span>{language === 'kh' ? 'ប្រើប្រាស់' : 'Usage'}:</span>
                           <span className="font-mono text-sky-600 dark:text-sky-400">+{(room360Modal.waterUsed ?? 0)} m³</span>
                         </div>
-                        <div className="flex justify-between font-mono text-[11px] text-muted-foreground">
+                        <div className="flex justify-between font-mono text-xs text-muted-foreground">
                           <span>{language === 'kh' ? 'ទឹកប្រាក់' : 'Cost'}:</span>
                           <span>{(((room360Modal.waterUsed ?? 0)) * waterRateKhr).toLocaleString()} ៛ (${((((room360Modal.waterUsed ?? 0)) * waterRateKhr) / exchangeRate).toFixed(2)})</span>
                         </div>
@@ -1766,7 +1796,7 @@ Thank you!`;
                         setRoom360Modal(null);
                         handleOpenQuickMeter(r);
                       }}
-                      className="rounded-lg h-8 text-xs font-semibold gap-1.5 cursor-pointer"
+                      className="rounded-lg h-9 text-xs font-semibold gap-1.5 cursor-pointer"
                     >
                       <Zap className="size-3.5" />
                       {language === 'kh' ? 'កត់លេខកុងទ័រភ្លាមៗ' : 'Quick Meter Entry'}
@@ -1812,7 +1842,7 @@ Thank you!`;
                       <span className="text-foreground">{language === 'kh' ? 'សរុបត្រូវបង់' : 'Total Due'}:</span>
                       <div className="text-right">
                         <span className="text-primary font-mono">${room360Modal.invoiceTotalUsd?.toFixed(2)}</span>
-                        <div className="text-[11px] font-mono text-muted-foreground font-normal">
+                        <div className="text-xs font-mono text-muted-foreground font-normal">
                           ≈ {room360Modal.invoiceTotalKhr?.toLocaleString()} ៛
                         </div>
                       </div>
@@ -1901,7 +1931,7 @@ Thank you!`;
                                 <div className="font-semibold text-foreground">
                                   {(language === 'kh' ? 'វិក្កយបត្រខែ ' : 'Invoice ') + String(inv.month_year).split('-').reverse().join('/')}
                                 </div>
-                                <div className="text-[10px] text-muted-foreground font-mono">{inv.invoice_number}</div>
+                                <div className="text-xs text-muted-foreground font-mono">{inv.invoice_number}</div>
                               </div>
                             </div>
                             <div className="text-right font-mono">
@@ -1909,7 +1939,7 @@ Thank you!`;
                               <Badge
                                 variant="outline"
                                 className={cn(
-                                  'text-[9px]',
+                                  'text-micro',
                                   paid
                                     ? 'text-emerald-600 border-emerald-500/20 bg-emerald-500/5'
                                     : overdue
@@ -1942,7 +1972,7 @@ Thank you!`;
                   variant="outline"
                   size="sm"
                   onClick={() => setDoorQrModalRoom(room360Modal)}
-                  className="h-8 rounded-lg text-xs font-semibold border-border hover:bg-muted gap-1.5 cursor-pointer"
+                  className="h-9 rounded-lg text-xs font-semibold border-border hover:bg-muted gap-1.5 cursor-pointer"
                 >
                   <Printer className="size-3.5 text-primary" />
                   <span>{language === 'kh' ? 'ស្លាក QR មុខបន្ទប់' : 'Door QR Card'}</span>
@@ -2016,7 +2046,7 @@ Thank you!`;
                   <span>{language === 'kh' ? 'សរុបត្រូវបង់' : 'Total Due'}</span>
                   <div className="text-right">
                     <span className="text-primary font-mono">${invoiceModalRoom.invoiceTotalUsd?.toFixed(2)}</span>
-                    <div className="text-[11px] font-mono font-normal text-muted-foreground">
+                    <div className="text-xs font-mono font-normal text-muted-foreground">
                       ≈ {invoiceModalRoom.invoiceTotalKhr?.toLocaleString()} ៛
                     </div>
                   </div>
@@ -2037,13 +2067,13 @@ Thank you!`;
                         className="size-32 object-contain"
                       />
                     ) : (
-                      <span className="text-[10px] text-muted-foreground text-center px-2">
+                      <span className="text-xs text-muted-foreground text-center px-2">
                         {language === 'kh' ? 'សូមកំណត់គណនី ABA ក្នុងការកំណត់' : 'Add your ABA account in Settings'}
                       </span>
                     )}
                   </div>
                 </div>
-                <div className="text-[11px] text-muted-foreground">
+                <div className="text-xs text-muted-foreground">
                   {abaAccountNumber ? `${abaAccountName || 'ABA'} · ${abaAccountNumber} (ABA Bank)` : '—'}
                 </div>
               </div>
@@ -2220,7 +2250,7 @@ Thank you!`;
                   <select
                     value={formFloor}
                     onChange={e => setFormFloor(e.target.value)}
-                    className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none"
+                    className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring"
                   >
                     <option value="1">{language === 'kh' ? 'ជាន់ផ្ទាល់ដី (E0)' : 'Ground Floor (E0)'}</option>
                     <option value="2">{language === 'kh' ? 'ជាន់ទី ១ (E1)' : '1st Floor (E1)'}</option>
@@ -2236,7 +2266,7 @@ Thank you!`;
                   <select
                     value={formRoomType}
                     onChange={e => setFormRoomType(e.target.value)}
-                    className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none"
+                    className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring"
                   >
                     <option value="Fan">{t.rooms_type_fan}</option>
                     <option value="Air-Con">{t.rooms_type_ac}</option>
@@ -2264,7 +2294,7 @@ Thank you!`;
                 <select
                   value={formStatus}
                   onChange={e => setFormStatus(e.target.value as any)}
-                  className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none"
+                  className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring"
                 >
                   <option value="vacant">{t.rooms_filter_vacant}</option>
                   <option value="occupied">{t.rooms_filter_occupied}</option>
@@ -2336,19 +2366,19 @@ Thank you!`;
                         <Zap className="size-3.5" />
                         {language === 'kh' ? 'កុងទ័រភ្លើង EDC (kWh)' : 'Electricity EDC (kWh)'}
                       </span>
-                      <span className="text-[11px] font-mono text-muted-foreground">{electricRateKhr.toLocaleString()} ៛ / kWh</span>
+                      <span className="text-xs font-mono text-muted-foreground">{electricRateKhr.toLocaleString()} ៛ / kWh</span>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2.5">
                       <div className="space-y-1">
-                        <label className="text-[11px] text-muted-foreground">{language === 'kh' ? 'លេខចាស់' : 'Previous'}</label>
+                        <label className="text-xs text-muted-foreground">{language === 'kh' ? 'លេខចាស់' : 'Previous'}</label>
                         <div className="h-9 px-3 rounded-xl border border-border/60 bg-muted/30 font-mono text-xs flex items-center text-muted-foreground">
                           {eOld} kWh
                         </div>
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[11px] font-medium text-foreground">{language === 'kh' ? 'លេខថ្មី *' : 'Current Reading *'}</label>
+                        <label className="text-xs font-medium text-foreground">{language === 'kh' ? 'លេខថ្មី *' : 'Current Reading *'}</label>
                         <Input
                           required
                           type="number"
@@ -2362,7 +2392,7 @@ Thank you!`;
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] pt-1 text-amber-800 dark:text-amber-300 font-medium">
+                    <div className="flex items-center justify-between text-xs pt-1 text-amber-800 dark:text-amber-300 font-medium">
                       <span>{language === 'kh' ? 'ប្រើប្រាស់' : 'Usage'}: +{eDiff} kWh</span>
                       <span>{eCostKhr.toLocaleString()} ៛ (≈ ${(eCostKhr / exchangeRate).toFixed(2)})</span>
                     </div>
@@ -2375,19 +2405,19 @@ Thank you!`;
                         <Droplets className="size-3.5" />
                         {language === 'kh' ? 'កុងទ័រទឹក PPWSA (m³)' : 'Water PPWSA (m³)'}
                       </span>
-                      <span className="text-[11px] font-mono text-muted-foreground">{waterRateKhr.toLocaleString()} ៛ / m³</span>
+                      <span className="text-xs font-mono text-muted-foreground">{waterRateKhr.toLocaleString()} ៛ / m³</span>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2.5">
                       <div className="space-y-1">
-                        <label className="text-[11px] text-muted-foreground">{language === 'kh' ? 'លេខចាស់' : 'Previous'}</label>
+                        <label className="text-xs text-muted-foreground">{language === 'kh' ? 'លេខចាស់' : 'Previous'}</label>
                         <div className="h-9 px-3 rounded-xl border border-border/60 bg-muted/30 font-mono text-xs flex items-center text-muted-foreground">
                           {wOld} m³
                         </div>
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[11px] font-medium text-foreground">{language === 'kh' ? 'លេខថ្មី *' : 'Current Reading *'}</label>
+                        <label className="text-xs font-medium text-foreground">{language === 'kh' ? 'លេខថ្មី *' : 'Current Reading *'}</label>
                         <Input
                           required
                           type="number"
@@ -2400,7 +2430,7 @@ Thank you!`;
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] pt-1 text-sky-800 dark:text-sky-300 font-medium">
+                    <div className="flex items-center justify-between text-xs pt-1 text-sky-800 dark:text-sky-300 font-medium">
                       <span>{language === 'kh' ? 'ប្រើប្រាស់' : 'Usage'}: +{wDiff} m³</span>
                       <span>{wCostKhr.toLocaleString()} ៛ (≈ ${(wCostKhr / exchangeRate).toFixed(2)})</span>
                     </div>
@@ -2485,19 +2515,19 @@ Thank you!`;
                     <div className="font-semibold text-foreground">
                       {formatLocalizedName(moveOutModalRoom.tenantName, language === 'kh')}
                     </div>
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-xs text-muted-foreground">
                       {language === 'kh' ? 'ចូលស្នាក់នៅ' : 'Check-in'}: {moveOutModalRoom.tenantStartDate || '—'}
                     </div>
                   </div>
 
                   <div className="text-right">
-                    <div className="text-[10px] text-muted-foreground uppercase font-medium">
+                    <div className="text-micro text-muted-foreground uppercase font-medium">
                       {language === 'kh' ? 'ប្រាក់កក់ដើម' : 'Deposit Held'}
                     </div>
                     <div className="font-bold text-sm font-mono text-foreground">
                       ${depositUsd.toFixed(2)}
                     </div>
-                    <div className="text-[10px] font-mono text-muted-foreground">
+                    <div className="text-xs font-mono text-muted-foreground">
                       {depositKhr.toLocaleString()} ៛
                     </div>
                   </div>
@@ -2509,7 +2539,7 @@ Thank you!`;
                     <div className="space-y-1">
                       <label className="font-medium text-foreground flex items-center justify-between">
                         <span>{language === 'kh' ? 'ភ្លើងចុងក្រោយ (kWh)' : 'Final Power (kWh)'}</span>
-                        <span className="text-[10px] font-mono text-muted-foreground">{electricRateKhr.toLocaleString()}៛</span>
+                        <span className="text-xs font-mono text-muted-foreground">{electricRateKhr.toLocaleString()}៛</span>
                       </label>
                       <Input
                         type="number"
@@ -2518,7 +2548,7 @@ Thank you!`;
                         onChange={e => setMoveOutElectricFinal(e.target.value)}
                         className="h-9 rounded-xl font-mono text-xs bg-background"
                       />
-                      <div className="text-[10px] text-muted-foreground font-mono text-right">
+                      <div className="text-xs text-muted-foreground font-mono text-right">
                         -${elCostUsd.toFixed(2)} ({elCostKhr.toLocaleString()} ៛)
                       </div>
                     </div>
@@ -2526,7 +2556,7 @@ Thank you!`;
                     <div className="space-y-1">
                       <label className="font-medium text-foreground flex items-center justify-between">
                         <span>{language === 'kh' ? 'ទឹកចុងក្រោយ (m³)' : 'Final Water (m³)'}</span>
-                        <span className="text-[10px] font-mono text-muted-foreground">{waterRateKhr.toLocaleString()}៛</span>
+                        <span className="text-xs font-mono text-muted-foreground">{waterRateKhr.toLocaleString()}៛</span>
                       </label>
                       <Input
                         type="number"
@@ -2535,7 +2565,7 @@ Thank you!`;
                         onChange={e => setMoveOutWaterFinal(e.target.value)}
                         className="h-9 rounded-xl font-mono text-xs bg-background"
                       />
-                      <div className="text-[10px] text-muted-foreground font-mono text-right">
+                      <div className="text-xs text-muted-foreground font-mono text-right">
                         -${wtCostUsd.toFixed(2)} ({wtCostKhr.toLocaleString()} ៛)
                       </div>
                     </div>
@@ -2545,7 +2575,7 @@ Thank you!`;
                   <div className="space-y-1">
                     <label className="font-medium text-foreground flex items-center justify-between">
                       <span>{language === 'kh' ? 'កាត់ថ្លៃខូចខាត / សម្អាត ($ USD)' : 'Damages / Cleaning Fee ($ USD)'}</span>
-                      <span className="text-[10px] font-mono text-muted-foreground font-normal">{damagesKhr.toLocaleString()} ៛</span>
+                      <span className="text-xs font-mono text-muted-foreground font-normal">{damagesKhr.toLocaleString()} ៛</span>
                     </label>
                     <Input
                       type="number"
@@ -2558,7 +2588,7 @@ Thank you!`;
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[11px] text-muted-foreground">{language === 'kh' ? 'សម្គាល់មូលហេតុ (Note)' : 'Deduction Reason'}</label>
+                    <label className="text-xs text-muted-foreground">{language === 'kh' ? 'សម្គាល់មូលហេតុ (Note)' : 'Deduction Reason'}</label>
                     <Input
                       placeholder={language === 'kh' ? 'ឧ. កាត់ថ្លៃលាបថ្នាំជញ្ជាំងឡើងវិញ ឬបាត់កូនសោរ' : 'e.g. Lost key or wall paint repair'}
                       value={moveOutReason}
@@ -2594,7 +2624,7 @@ Thank you!`;
                       <span className={cn("font-mono font-bold text-base", refundUsd >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
                         ${Math.abs(refundUsd).toFixed(2)}
                       </span>
-                      <div className="text-[11px] font-mono font-normal opacity-80">
+                      <div className="text-xs font-mono font-normal opacity-80">
                         ≈ {Math.abs(refundKhr).toLocaleString()} ៛
                       </div>
                     </div>
@@ -2648,7 +2678,7 @@ Thank you!`;
                       <QrCode className="size-4.5 text-primary" />
                       {language === 'kh' ? `ស្លាក QR Code បិទមុខបន្ទប់ ${doorQrModalRoom.roomNumber}` : `Door QR Card — Room ${doorQrModalRoom.roomNumber}`}
                     </DialogTitle>
-                    <Badge variant="outline" className="text-[10px] font-semibold text-primary border-primary/20 bg-primary/5 font-mono">
+                    <Badge variant="outline" className="text-xs font-semibold text-primary border-primary/20 bg-primary/5 font-mono">
                       A6 / 4x6&quot;
                     </Badge>
                   </div>
@@ -2663,24 +2693,24 @@ Thank you!`;
                 <div className="p-4 sm:p-5 rounded-2xl border-2 border-foreground/80 bg-background shadow-lg space-y-3.5 text-center relative overflow-hidden">
                   <div className="flex items-center justify-between border-b border-border/80 pb-2.5">
                     <div className="text-left">
-                      <div className="text-[10px] font-bold uppercase tracking-widest text-primary">DORMIFY</div>
+                      <div className="text-micro font-bold uppercase tracking-widest text-primary">BONTOB</div>
                       <div className="text-xs font-bold text-foreground">{propertyName || '—'}</div>
-                      <div className="text-[10px] text-muted-foreground">{propertyDistrict || '—'}</div>
+                      <div className="text-xs text-muted-foreground">{propertyDistrict || '—'}</div>
                     </div>
-                    <Badge className="bg-foreground text-background text-[10px] font-mono px-2 py-0.5 rounded-md">
+                    <Badge className="bg-foreground text-background text-xs font-mono px-2 py-0.5 rounded-md">
                       ROOM CARD
                     </Badge>
                   </div>
 
                   {/* Room Number Hero */}
                   <div className="py-2.5 px-3 rounded-xl bg-muted/40 border border-border/60">
-                    <span className="text-[10px] uppercase font-semibold text-muted-foreground block tracking-wider">
+                    <span className="text-micro uppercase font-semibold text-muted-foreground block tracking-wider">
                       {language === 'kh' ? 'លេខបន្ទប់' : 'ROOM NUMBER'}
                     </span>
                     <div className="text-3xl font-extrabold font-mono text-primary tracking-tight">
                       {doorQrModalRoom.roomNumber}
                     </div>
-                    <div className="text-[11px] font-medium text-foreground">
+                    <div className="text-xs font-medium text-foreground">
                       {floorLabel} • {roomTypeLabel}
                     </div>
                   </div>
@@ -2700,13 +2730,13 @@ Thank you!`;
                     <div className="mt-2 text-xs font-bold text-foreground flex items-center gap-1.5">
                       <span>{language === 'kh' ? 'ស្កេនដើម្បីចូលផតថលបន្ទប់' : 'Scan for Tenant Portal'}</span>
                     </div>
-                    <div className="text-[10px] text-muted-foreground font-mono truncate max-w-[260px]">
+                    <div className="text-xs text-muted-foreground font-mono truncate max-w-[260px]">
                       {portalUrl}
                     </div>
                   </div>
 
                   {/* Bullet features */}
-                  <div className="text-left text-[11px] bg-muted/20 p-2.5 rounded-xl border border-border/60 space-y-1 text-muted-foreground">
+                  <div className="text-left text-xs bg-muted/20 p-2.5 rounded-xl border border-border/60 space-y-1 text-muted-foreground">
                     <div className="flex items-center gap-1.5 text-foreground font-medium">
                       <FileText className="size-3 text-primary shrink-0" />
                       <span>{language === 'kh' ? 'មើលវិក្កយបត្រប្រចាំខែ & កុងទ័រភ្លើង-ទឹក' : 'Monthly bill & meter breakdown'}</span>
@@ -2722,7 +2752,7 @@ Thank you!`;
                   </div>
 
                   {/* Landlord Contact */}
-                  <div className="pt-2 border-t border-border/80 flex items-center justify-between text-[10px] text-muted-foreground">
+                  <div className="pt-2 border-t border-border/80 flex items-center justify-between text-xs text-muted-foreground">
                     <div className="text-left">
                       <span className="block font-semibold text-foreground">{ownerName || propertyName}{ownerPhone ? ` • ${ownerPhone}` : ''}</span>
                       <span>{propertyDistrict || '—'}</span>
@@ -2768,7 +2798,7 @@ Thank you!`;
                     <Link
                       href={portalLinks[doorQrModalRoom.id] || `#`}
                       target="_blank"
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 h-8.5 rounded-xl border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 text-sky-600 dark:text-sky-400 text-xs font-semibold transition-colors cursor-pointer"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-xl border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 text-sky-600 dark:text-sky-400 text-xs font-semibold transition-colors cursor-pointer"
                     >
                       <ExternalLink className="size-3.5" />
                       <span>{language === 'kh' ? 'បើកសាកល្បងផតថល' : 'Open Portal Preview'}</span>
@@ -2778,7 +2808,7 @@ Thank you!`;
                       variant="ghost"
                       size="sm"
                       onClick={() => setDoorQrModalRoom(null)}
-                      className="h-8.5 px-3 rounded-xl text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                      className="h-9 px-3 rounded-xl text-xs text-muted-foreground hover:text-foreground cursor-pointer"
                     >
                       {language === 'kh' ? 'បិទ' : 'Close'}
                     </Button>

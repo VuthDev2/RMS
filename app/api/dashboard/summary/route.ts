@@ -15,7 +15,12 @@ export async function GET(req: Request) {
     const monthParam = searchParams.get("month");
     const month = isBillingMonth(monthParam) ? monthParam : currentBillingMonth();
 
-    const summary = await getDashboardSummary({ property, landlordId, month });
+    const summary = await getDashboardSummary({
+      property,
+      landlordId,
+      isOwner: landlord.modules === null,
+      month,
+    });
 
     return NextResponse.json({ success: true, ...summary });
   } catch (error: any) {

@@ -83,7 +83,7 @@ const CATEGORY_LABELS: Record<string, { en: string; km: string }> = {
   plumbing: { en: 'Plumbing', km: 'ប្រព័ន្ធទឹក' },
   electrical: { en: 'Electrical', km: 'ប្រព័ន្ធភ្លើង' },
   ac: { en: 'Air conditioning', km: 'ម៉ាស៊ីនត្រជាក់' },
-  door_lock: { en: 'Doors & locks', km: 'ទ្វារ និងសោ' },
+  lock_key: { en: 'Doors & locks', km: 'ទ្វារ និងសោ' },
   general: { en: 'General', km: 'ទូទៅ' },
 };
 
@@ -199,7 +199,7 @@ export function TenantPortalView({ data }: { data: PortalData }) {
           </div>
           <div className="min-w-0">
             <h1 className="text-sm font-bold tracking-tight leading-tight truncate">{data.property.name}</h1>
-            <p className="text-[10px] text-muted-foreground leading-none">
+            <p className="text-xs text-muted-foreground leading-none">
               {isKh ? 'ផតថលអ្នកជួលបន្ទប់' : 'Tenant Portal'}
             </p>
           </div>
@@ -212,7 +212,7 @@ export function TenantPortalView({ data }: { data: PortalData }) {
 
       <main className="max-w-4xl mx-auto px-4 py-6 space-y-5">
         {/* Resident header */}
-        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-primary/10 via-background to-muted/40 border border-primary/20 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="p-4 sm:p-5 rounded-2xl bg-card border border-border flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="size-14 rounded-2xl bg-primary text-primary-foreground font-bold flex items-center justify-center text-lg shadow-sm font-mono shrink-0">
               {data.room.number}
@@ -224,7 +224,7 @@ export function TenantPortalView({ data }: { data: PortalData }) {
                     ? (isKh ? `សួស្តី, ${data.tenant.name}` : `Welcome, ${data.tenant.name}`)
                     : (isKh ? `បន្ទប់ ${data.room.number}` : `Room ${data.room.number}`)}
                 </h2>
-                <Badge variant="outline" className="text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 border-emerald-500/20">
+                <Badge variant="outline" className="text-xs font-semibold bg-emerald-500/10 text-emerald-600 border-emerald-500/20">
                   {data.tenant ? (isKh ? 'កិច្ចសន្យាសកម្ម' : 'Active lease') : (isKh ? 'គ្មានអ្នកជួល' : 'Vacant')}
                 </Badge>
               </div>
@@ -286,7 +286,7 @@ export function TenantPortalView({ data }: { data: PortalData }) {
             <div className="text-xl font-bold font-mono">
               ${invoice ? invoice.totalUsd.toFixed(2) : '0.00'}
             </div>
-            <div className="text-[11px] font-mono text-muted-foreground">
+            <div className="text-xs font-mono text-muted-foreground">
               {invoice ? monthLabel(invoice.month, isKh) : (isKh ? 'មិនទាន់មាន' : 'No invoice yet')}
             </div>
           </Card>
@@ -298,7 +298,7 @@ export function TenantPortalView({ data }: { data: PortalData }) {
             <div className="text-xl font-bold font-mono">
               {electricUsed} <span className="text-xs font-normal text-muted-foreground">kWh</span>
             </div>
-            <div className="text-[11px] font-mono text-muted-foreground">{waterUsed} m³</div>
+            <div className="text-xs font-mono text-muted-foreground">{waterUsed} m³</div>
           </Card>
           <Card className="p-4 rounded-xl border border-border bg-card flex flex-col justify-between min-h-[100px]">
             <div className="text-xs font-medium text-muted-foreground flex items-center justify-between">
@@ -306,7 +306,7 @@ export function TenantPortalView({ data }: { data: PortalData }) {
               <ShieldCheck className="size-3.5 text-emerald-600" />
             </div>
             <div className="text-xl font-bold font-mono">${(data.tenant?.depositUsd ?? 0).toFixed(2)}</div>
-            <div className="text-[11px] font-mono text-muted-foreground">
+            <div className="text-xs font-mono text-muted-foreground">
               {data.tenant?.leaseEnd
                 ? (isKh ? `ផុតកំណត់ ${data.tenant.leaseEnd}` : `Lease ends ${data.tenant.leaseEnd}`)
                 : (isKh ? 'គ្មានកាលកំណត់' : 'Open-ended')}
@@ -323,7 +323,7 @@ export function TenantPortalView({ data }: { data: PortalData }) {
                 {invoice ? `${monthLabel(invoice.month, isKh)} ${isKh ? 'វិក្កយបត្រ' : 'invoice'}` : (isKh ? 'វិក្កយបត្រ' : 'Invoice')}
               </h3>
               {invoice && (
-                <span className="font-mono text-[10px] text-muted-foreground">{invoice.invoiceNumber}</span>
+                <span className="font-mono text-xs text-muted-foreground">{invoice.invoiceNumber}</span>
               )}
             </div>
             <div className="flex items-center gap-2 print:hidden">
@@ -331,14 +331,14 @@ export function TenantPortalView({ data }: { data: PortalData }) {
                 <select
                   value={selectedMonth}
                   onChange={e => setSelectedMonth(e.target.value)}
-                  className="h-8 rounded-lg border border-border bg-background px-2 text-xs"
+                  className="h-9 rounded-lg border border-border bg-background px-2 text-xs"
                 >
                   {data.invoices.map(i => (
                     <option key={i.id} value={i.month}>{monthLabel(i.month, isKh)}</option>
                   ))}
                 </select>
               )}
-              <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" onClick={() => window.print()}>
+              <Button size="sm" variant="outline" className="h-9 text-xs gap-1.5" onClick={() => window.print()}>
                 <Printer className="size-3.5" /> {isKh ? 'បោះពុម្ព' : 'Print'}
               </Button>
             </div>
@@ -371,7 +371,7 @@ export function TenantPortalView({ data }: { data: PortalData }) {
                       <td className="py-2.5 px-3.5 font-sans">
                         <div className="font-medium">{isKh ? 'អគ្គិសនី' : 'Electricity'}</div>
                         {meter && (
-                          <div className="text-[10px] text-muted-foreground font-mono">
+                          <div className="text-xs text-muted-foreground font-mono">
                             {meter.electricOld} → {meter.electricNew} = {electricUsed} kWh
                           </div>
                         )}
@@ -384,7 +384,7 @@ export function TenantPortalView({ data }: { data: PortalData }) {
                       <td className="py-2.5 px-3.5 font-sans">
                         <div className="font-medium">{isKh ? 'ទឹកស្អាត' : 'Water'}</div>
                         {meter && (
-                          <div className="text-[10px] text-muted-foreground font-mono">
+                          <div className="text-xs text-muted-foreground font-mono">
                             {meter.waterOld} → {meter.waterNew} = {waterUsed} m³
                           </div>
                         )}
@@ -446,9 +446,9 @@ export function TenantPortalView({ data }: { data: PortalData }) {
           )}
 
           {data.property.abaAccountNumber && (
-            <div className="p-4 rounded-xl border border-border/80 bg-gradient-to-b from-card to-muted/20 flex flex-col sm:flex-row items-center gap-5">
+            <div className="p-4 rounded-xl border border-border bg-muted/20 flex flex-col sm:flex-row items-center gap-5">
               <div className="w-36 h-40 rounded-xl bg-white p-2.5 border border-rose-500/20 shadow-sm flex flex-col items-center justify-between shrink-0">
-                <div className="w-full bg-[#E1251B] text-white text-[9px] font-black tracking-widest text-center py-0.5 rounded-sm">KHQR</div>
+                <div className="w-full bg-[#E1251B] text-white text-micro font-black tracking-widest text-center py-0.5 rounded-sm">KHQR</div>
                 <img
                   src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(`ABA:${data.property.abaAccountNumber}`)}`}
                   alt="ABA payment QR"
@@ -457,12 +457,12 @@ export function TenantPortalView({ data }: { data: PortalData }) {
                 <div className="text-[8px] font-mono text-slate-500">BAKONG • ABA</div>
               </div>
               <div className="flex-1 space-y-2 text-xs text-center sm:text-left">
-                <div className="text-muted-foreground text-[11px]">
+                <div className="text-muted-foreground text-xs">
                   {isKh ? 'ស្កេន ឬផ្ទេរទៅគណនីម្ចាស់ផ្ទះ' : 'Pay to the landlord account'}
                 </div>
                 <div className="font-bold text-sm font-mono">{data.property.abaAccountName || data.property.name}</div>
                 <div className="font-mono text-primary font-bold text-xs">ABA: {data.property.abaAccountNumber}</div>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {isKh
                     ? 'បន្ទាប់ពីផ្ទេរប្រាក់ សូមផ្ញើរូបភាពបង្កាន់ដៃទៅម្ចាស់ផ្ទះ។ វិក្កយបត្រនឹងបង្ហាញថាបានបង់នៅពេលម្ចាស់ផ្ទះបញ្ជាក់។'
                     : 'After paying, send the receipt to your landlord. The invoice shows as paid once they confirm it.'}
@@ -479,7 +479,7 @@ export function TenantPortalView({ data }: { data: PortalData }) {
               <Wrench className="size-4.5 text-primary" />
               <h3 className="font-bold text-base">{isKh ? 'សំណើជួសជុល' : 'Maintenance requests'}</h3>
             </div>
-            <Button size="sm" className="h-8 rounded-xl px-3 text-xs gap-1.5 print:hidden" onClick={() => setOpen(true)}>
+            <Button size="sm" className="h-9 rounded-xl px-3 text-xs gap-1.5 print:hidden" onClick={() => setOpen(true)}>
               <Plus className="size-3.5" /> {isKh ? 'រាយការណ៍បញ្ហា' : 'Report issue'}
             </Button>
           </div>
@@ -497,16 +497,16 @@ export function TenantPortalView({ data }: { data: PortalData }) {
                   <div key={t.id} className="p-3 rounded-xl border border-border/80 bg-muted/20 flex items-start justify-between gap-3 text-xs">
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <Badge variant="outline" className="text-[10px] bg-background px-2 py-0.5">
+                        <Badge variant="outline" className="text-xs bg-background px-2 py-0.5">
                           {CATEGORY_LABELS[t.category]?.[isKh ? 'km' : 'en'] ?? t.category}
                         </Badge>
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           {new Date(t.reportedAt).toLocaleDateString('en-GB')}
                         </span>
                       </div>
                       <p className="font-medium leading-relaxed break-words">{t.description}</p>
                       {t.technicianName && (
-                        <div className="text-[10px] text-blue-600 dark:text-blue-400 font-medium">
+                        <div className="text-xs text-blue-600 dark:text-blue-400 font-medium">
                           {isKh ? 'ជាង' : 'Technician'}: {t.technicianName}
                           {t.technicianPhone ? ` (${t.technicianPhone})` : ''}
                         </div>
@@ -515,7 +515,7 @@ export function TenantPortalView({ data }: { data: PortalData }) {
                     <div className="shrink-0 text-right space-y-1">
                       <Badge
                         className={cn(
-                          'text-[10px] font-semibold border px-2 py-0.5',
+                          'text-xs font-semibold border px-2 py-0.5',
                           done
                             ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
                             : inProgress
@@ -528,7 +528,7 @@ export function TenantPortalView({ data }: { data: PortalData }) {
                           : (isKh ? 'រង់ចាំ' : 'Pending')}
                       </Badge>
                       {done && t.actualCost > 0 && (
-                        <div className="text-[10px] font-mono text-muted-foreground">${t.actualCost.toFixed(2)}</div>
+                        <div className="text-xs font-mono text-muted-foreground">${t.actualCost.toFixed(2)}</div>
                       )}
                     </div>
                   </div>
@@ -564,13 +564,13 @@ export function TenantPortalView({ data }: { data: PortalData }) {
                         <td className="py-2 text-right font-mono">${i.totalUsd.toFixed(2)}</td>
                         <td className="py-2 text-right font-mono">${i.balanceUsd.toFixed(2)}</td>
                         <td className="py-2 text-right">
-                          <span className={cn('px-2 py-0.5 rounded-md border text-[10px] font-semibold', badge.cls)}>
+                          <span className={cn('px-2 py-0.5 rounded-md border text-xs font-semibold', badge.cls)}>
                             {badge.label}
                           </span>
                         </td>
                         <td className="py-2 text-right print:hidden">
                           <button
-                            className="text-primary text-[11px] hover:underline"
+                            className="text-primary text-xs hover:underline"
                             onClick={() => setSelectedMonth(i.month)}
                           >
                             {isKh ? 'មើល' : 'View'}
@@ -626,8 +626,8 @@ export function TenantPortalView({ data }: { data: PortalData }) {
           </Card>
         </div>
 
-        <footer className="text-center py-8 text-[11px] text-muted-foreground">
-          <p>{data.property.name} • {isKh ? 'ផតថលអ្នកជួល Dormify' : 'Dormify tenant portal'}</p>
+        <footer className="text-center py-8 text-xs text-muted-foreground">
+          <p>{data.property.name} • {isKh ? 'ផតថលអ្នកជួល BONTOB' : 'BONTOB tenant portal'}</p>
         </footer>
       </main>
 
@@ -674,7 +674,7 @@ export function TenantPortalView({ data }: { data: PortalData }) {
                 <label className="font-semibold block mb-1">{isKh ? 'បរិយាយ' : 'Description'}</label>
                 <textarea required rows={3} value={description} onChange={e => setDescription(e.target.value)}
                           placeholder={isKh ? 'ឧ. ក្បាលរ៉ូប៊ីណេទឹកធ្លាយ...' : 'e.g. The sink pipe is leaking...'}
-                          className="w-full rounded-xl border border-border bg-background p-3 text-xs focus:outline-none focus:ring-1 focus:ring-primary" />
+                          className="w-full rounded-xl border border-border bg-background p-3 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring" />
               </div>
               {error && <p className="text-rose-600 font-medium">{error}</p>}
             </div>

@@ -24,7 +24,7 @@ export function LanguageToggle({ className, variant = 'pill' }: LanguageTogglePr
         title={language === 'kh' ? "Switch to English" : "ប្តូរទៅជាភាសាខ្មែរ"}
       >
         <Globe className="size-3.5 text-muted-foreground" />
-        <span className="font-mono text-[11px] font-bold uppercase tracking-wider">
+        <span className="font-mono text-xs font-bold uppercase tracking-wider">
           {language === 'kh' ? '🇰🇭 ខ្មែរ' : '🇬🇧 EN'}
         </span>
       </button>

@@ -38,7 +38,8 @@ export async function GET() {
         WHERE room_id = t.room_id 
         ORDER BY created_at DESC LIMIT 1
       ) inv ON true
-      WHERE t.property_id = ${property.id} OR t.landlord_id = ${landlordId}
+      WHERE t.property_id = ${property.id}
+        OR (${landlord.modules === null} AND t.landlord_id = ${landlordId})
       ORDER BY r.room_number ASC, t.full_name ASC;
     `;
 
@@ -84,14 +85,28 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: "Invalid deposit amount" }, { status: 400 });
     }
 
-    // A tenant may only be assigned to a room that belongs to this landlord.
+    // A tenant may only be assigned to a room that belongs to this landlord,
+    // and only if that room is not already under an active tenancy.
+    let roomRentUsd = 0;
     if (roomId) {
       const room = await sql`
-        SELECT id FROM rooms
-        WHERE id = ${roomId} AND (property_id = ${property.id} OR landlord_id = ${landlordId});
+        SELECT id, price_usd FROM rooms
+        WHERE id = ${roomId} AND (property_id = ${property.id}
+          OR (${landlord.modules === null} AND landlord_id = ${landlordId}));
       `;
       if (room.length === 0) {
         return NextResponse.json({ success: false, error: "Room not found" }, { status: 404 });
+      }
+      roomRentUsd = Number(room[0].price_usd) || 0;
+
+      const occupied = await sql`
+        SELECT id FROM tenancies WHERE room_id = ${roomId} AND status = 'active' LIMIT 1;
+      `;
+      if (occupied.length > 0) {
+        return NextResponse.json(
+          { success: false, error: "That room already has an active tenancy" },
+          { status: 409 }
+        );
       }
     }
 
@@ -130,12 +145,41 @@ export async function POST(req: Request) {
       RETURNING *;
     `;
 
-    // If assigned to a room, update room status to 'occupied'
+    // Move-in creates the contract, its primary occupant and the deposit held.
     if (roomId) {
+      const tenancy = await sql`
+        INSERT INTO tenancies (
+          property_id, room_id, tenant_id, start_date, status, rent_usd, deposit_usd
+        )
+        VALUES (
+          ${property.id}, ${roomId}, ${inserted[0].id}, ${startDate}, 'active',
+          ${roomRentUsd}, ${deposit}
+        )
+        RETURNING id;
+      `;
+
+      await sql`
+        INSERT INTO tenancy_tenants (tenancy_id, tenant_id, role)
+        VALUES (${tenancy[0].id}, ${inserted[0].id}, 'primary');
+      `;
+
+      if (deposit > 0) {
+        const depositRow = await sql`
+          INSERT INTO deposits (tenancy_id, property_id, amount_usd)
+          VALUES (${tenancy[0].id}, ${property.id}, ${deposit})
+          RETURNING id;
+        `;
+        await sql`
+          INSERT INTO deposit_entries (deposit_id, type, description, amount_usd)
+          VALUES (${depositRow[0].id}, 'received', 'Deposit received at move-in', ${deposit});
+        `;
+      }
+
       await sql`
         UPDATE rooms 
         SET status = 'occupied' 
-        WHERE id = ${roomId} AND (property_id = ${property.id} OR landlord_id = ${landlordId});
+        WHERE id = ${roomId} AND (property_id = ${property.id}
+          OR (${landlord.modules === null} AND landlord_id = ${landlordId}));
       `;
     }
 

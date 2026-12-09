@@ -9,7 +9,7 @@ function InviteInvalid() {
   return (
     <main className="min-h-svh flex items-center justify-center bg-background px-4 py-16">
       <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 shadow-2xs space-y-4">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Dormify</p>
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">BONTOB</p>
         <h1 className="text-xl font-bold text-foreground">This invitation is not active</h1>
         <p className="text-xs text-muted-foreground">
           The link may have been removed or the team member deactivated. Ask the property owner for a
@@ -45,7 +45,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
     <main className="min-h-svh flex items-center justify-center bg-background px-4 py-16">
       <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 shadow-2xs space-y-5">
         <div className="space-y-1">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Dormify</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">BONTOB</p>
           <h1 className="text-xl font-bold text-foreground">You have been invited</h1>
         </div>
 

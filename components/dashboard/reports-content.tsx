@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { FileText, Download, Calendar, Building2, TrendingUp, Zap, Droplets, DollarSign, Printer, RefreshCcw } from 'lucide-react';
+import { FileText, Download, Calendar, Building2, TrendingUp, Zap, Droplets, DollarSign, Printer, RefreshCcw, AlertCircle, Clock } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -32,6 +32,7 @@ export function ReportsContent() {
   const [statements, setStatements] = useState<MonthlyStatement[]>([]);
   const [summary, setSummary] = useState<any>(null);
   const [property, setProperty] = useState<any>(null);
+  const [aging, setAging] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchReports = () => {
@@ -51,6 +52,15 @@ export function ReportsContent() {
       })
       .catch(console.error)
       .finally(() => setLoading(false));
+
+    // Arrears aging is a separate read: it covers every open invoice, not just
+    // the months summarised above.
+    fetch('/api/reports/aging')
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) setAging(data);
+      })
+      .catch(console.error);
   };
 
   useEffect(() => {
@@ -111,7 +121,7 @@ export function ReportsContent() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.setAttribute("href", url);
-    link.setAttribute("download", `dormify_financial_report_${reportMonth}.csv`);
+    link.setAttribute("download", `bontob_financial_report_${reportMonth}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -151,7 +161,7 @@ export function ReportsContent() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-border/40">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
               {isKh ? 'របាយការណ៍ហិរញ្ញវត្ថុ & ការស្នាក់នៅ' : 'Financial & Occupancy Reports'}
             </h1>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
@@ -213,7 +223,7 @@ export function ReportsContent() {
             <span>{isKh ? 'ចំណូលខែនេះ' : 'Current Month Revenue'}</span>
             <Calendar className="size-3.5 text-primary" />
           </div>
-          <div className="text-2xl font-bold tracking-tight text-foreground font-mono">
+          <div className="text-xl font-semibold tracking-tight text-foreground font-mono">
             ${currentMonthUsd.toFixed(2)}
           </div>
           <div className="text-xs text-muted-foreground font-mono">
@@ -226,7 +236,7 @@ export function ReportsContent() {
             <span>{isKh ? 'ភ្លើងប្រើប្រាស់សរុប' : 'Total Electricity'}</span>
             <Zap className="size-3.5 text-amber-500" />
           </div>
-          <div className="text-2xl font-bold tracking-tight text-foreground font-mono">
+          <div className="text-xl font-semibold tracking-tight text-foreground font-mono">
             {totalElectricityKwh} <span className="text-xs font-normal text-muted-foreground">kWh</span>
           </div>
           <div className="text-xs text-muted-foreground font-mono">
@@ -239,7 +249,7 @@ export function ReportsContent() {
             <span>{isKh ? 'ទឹកប្រើប្រាស់សរុប' : 'Total Water'}</span>
             <Droplets className="size-3.5 text-sky-500" />
           </div>
-          <div className="text-2xl font-bold tracking-tight text-foreground font-mono">
+          <div className="text-xl font-semibold tracking-tight text-foreground font-mono">
             {totalWaterM3} <span className="text-xs font-normal text-muted-foreground">m³</span>
           </div>
           <div className="text-xs text-muted-foreground font-mono">
@@ -337,7 +347,7 @@ export function ReportsContent() {
               <div className="size-32 rounded-full border-8 border-primary/20 border-t-primary flex items-center justify-center">
                 <div className="text-center">
                   <div className="text-3xl font-extrabold text-foreground font-mono">{summary?.averageOccupancyRate ?? '0%'}</div>
-                  <div className="text-[10px] text-muted-foreground font-medium">
+                  <div className="text-xs text-muted-foreground font-medium">
                     {isKh ? 'អត្រាមធ្យម' : 'Average Occupancy'}
                   </div>
                 </div>
@@ -357,6 +367,109 @@ export function ReportsContent() {
           </div>
         </Card>
       </div>
+
+      {/* Accounts receivable aging */}
+      <Card className="border border-border rounded-xl bg-card shadow-2xs overflow-hidden">
+        <div className="p-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <AlertCircle className="size-4 text-rose-500" />
+              {isKh ? 'អាយុកាលប្រាក់ជំពាក់ (Aging)' : 'Arrears Aging'}
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              {isKh
+                ? 'វិក្កយបត្រដែលនៅខ្វះ បែងចែកតាមចំនួនថ្ងៃហួសកំណត់'
+                : 'Every unpaid invoice, bucketed by how long it has been overdue'}
+            </p>
+          </div>
+          <div className="text-right">
+            <div className="text-xs text-muted-foreground">{isKh ? 'សរុបនៅខ្វះ' : 'Total outstanding'}</div>
+            <div className="text-lg font-bold font-mono text-rose-600 dark:text-rose-400">
+              ${Number(aging?.totals?.outstandingUsd ?? 0).toFixed(2)}
+            </div>
+            <div className="text-xs text-muted-foreground font-mono">
+              {isKh ? 'ហួសកំណត់' : 'Overdue'} ${Number(aging?.totals?.overdueUsd ?? 0).toFixed(2)}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-5 divide-x divide-border/40 border-b border-border/40">
+          {([
+            { key: 'current', label: isKh ? 'មិនទាន់ដល់កំណត់' : 'Current' },
+            { key: '1-30', label: '1–30' },
+            { key: '31-60', label: '31–60' },
+            { key: '61-90', label: '61–90' },
+            { key: '90+', label: '90+' },
+          ] as const).map((bucket) => {
+            const value = aging?.buckets?.[bucket.key];
+            return (
+              <div key={bucket.key} className="p-3">
+                <div className="text-xs text-muted-foreground flex items-center gap-1">
+                  <Clock className="size-3" /> {bucket.label}
+                </div>
+                <div className="text-sm font-bold font-mono text-foreground mt-0.5">
+                  ${Number(value?.totalUsd ?? 0).toFixed(2)}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {Number(value?.count ?? 0)} {isKh ? 'វិក្កយបត្រ' : 'invoices'}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm border-collapse">
+            <thead>
+              <tr className="border-b border-border/60 bg-muted/30 text-micro uppercase tracking-wider text-muted-foreground">
+                <th className="py-2.5 px-4">{isKh ? 'បន្ទប់' : 'Room'}</th>
+                <th className="py-2.5 px-4">{isKh ? 'អ្នកជួល' : 'Tenant'}</th>
+                <th className="py-2.5 px-4">{isKh ? 'ខែ' : 'Month'}</th>
+                <th className="py-2.5 px-4">{isKh ? 'កាលកំណត់' : 'Due'}</th>
+                <th className="py-2.5 px-4 text-center">{isKh ? 'ថ្ងៃយឺត' : 'Days late'}</th>
+                <th className="py-2.5 px-4 text-right">{isKh ? 'នៅខ្វះ' : 'Balance'}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/40">
+              {(aging?.rows ?? []).length === 0 && (
+                <tr>
+                  <td colSpan={6} className="py-8 px-4 text-center text-sm text-muted-foreground">
+                    {isKh ? 'គ្មានប្រាក់ជំពាក់ — អ្វីៗគឺល្អ' : 'Nothing outstanding — everything is settled'}
+                  </td>
+                </tr>
+              )}
+              {(aging?.rows ?? []).map((row: any) => (
+                <tr key={row.invoiceId} className="hover:bg-muted/20 transition-colors">
+                  <td className="py-2.5 px-4 font-mono font-semibold text-foreground">{row.roomNumber}</td>
+                  <td className="py-2.5 px-4">
+                    <div className="text-xs font-medium text-foreground">{row.tenantName}</div>
+                    <div className="text-xs text-muted-foreground font-mono">{row.tenantPhone ?? '—'}</div>
+                  </td>
+                  <td className="py-2.5 px-4 font-mono text-xs text-muted-foreground">{row.monthYear}</td>
+                  <td className="py-2.5 px-4 font-mono text-xs text-muted-foreground">{row.dueDate}</td>
+                  <td className="py-2.5 px-4 text-center">
+                    <Badge
+                      className={cn(
+                        "text-xs font-medium border-none",
+                        row.bucket === 'current'
+                          ? "bg-muted text-muted-foreground"
+                          : row.bucket === '1-30'
+                            ? "bg-amber-500/10 text-amber-600"
+                            : "bg-rose-500/10 text-rose-600"
+                      )}
+                    >
+                      {row.daysPastDue}
+                    </Badge>
+                  </td>
+                  <td className="py-2.5 px-4 text-right font-mono font-bold text-foreground">
+                    ${Number(row.balanceUsd).toFixed(2)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
 
       {/* Historical Monthly Statements */}
       <Card className="border border-border rounded-xl bg-card shadow-2xs overflow-hidden">
@@ -412,7 +525,7 @@ export function ReportsContent() {
                   <td className="py-3 px-4 text-center">
                     <Badge
                       className={cn(
-                        "text-[10px] font-medium border-none",
+                        "text-xs font-medium border-none",
                         s.status === 'Current'
                           ? "bg-primary/10 text-primary"
                           : "bg-emerald-500/10 text-emerald-600"

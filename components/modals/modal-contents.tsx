@@ -540,10 +540,10 @@ export function MaintenanceContent() {
 // ============= STAFF CONTENT =============
 export function StaffContent() {
   const staff = [
-    { name: 'Alex Martinez', role: 'Facility Manager', email: 'alex@dormify.com', status: 'Active' },
-    { name: 'Chef James', role: 'Head Chef', email: 'james@dormify.com', status: 'Active' },
-    { name: 'Sarah Kim', role: 'Housekeeping Lead', email: 'sarah@dormify.com', status: 'Active' },
-    { name: 'Mike Johnson', role: 'Maintenance Tech', email: 'mike@dormify.com', status: 'On Leave' },
+    { name: 'Alex Martinez', role: 'Facility Manager', email: 'alex@bontob.com', status: 'Active' },
+    { name: 'Chef James', role: 'Head Chef', email: 'james@bontob.com', status: 'Active' },
+    { name: 'Sarah Kim', role: 'Housekeeping Lead', email: 'sarah@bontob.com', status: 'Active' },
+    { name: 'Mike Johnson', role: 'Maintenance Tech', email: 'mike@bontob.com', status: 'On Leave' },
   ];
 
   return (

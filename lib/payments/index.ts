@@ -1,5 +1,6 @@
 import { sql } from "@/lib/neon/db";
 import { shiftBillingMonth, currentBillingMonth } from "@/lib/billing";
+import { recordLedgerPayment, roundMoney } from "@/lib/billing/ledger";
 
 export interface PaymentInput {
   propertyId: string;
@@ -25,6 +26,9 @@ export interface PaymentResult {
  * outstanding balance equals the paid amount. If several qualify the oldest
  * month wins, so the money clears the longest-overdue bill first. Anything that
  * does not match is kept for the landlord to review by hand.
+ *
+ * A matched payment is written to the payments ledger, so an invoice's balance
+ * is always explained by the rows behind it.
  */
 export async function recordPayment(input: PaymentInput): Promise<PaymentResult> {
   const properties = await sql`
@@ -42,92 +46,31 @@ export async function recordPayment(input: PaymentInput): Promise<PaymentResult>
 
   const amountUsd = input.currency === "KHR" ? amount / exchangeRate : amount;
   const amountKhr = input.currency === "KHR" ? amount : amount * exchangeRate;
-  const roundedUsd = Math.round(amountUsd * 100) / 100;
+  const roundedUsd = roundMoney(amountUsd);
 
-  const since = shiftBillingMonth(currentBillingMonth(), -4);
-  const transactionResults = await sql.transaction((tx) => [
-    tx`
-      WITH claimed AS (
-        INSERT INTO payment_alerts (
-          property_id, invoice_id, amount_usd, amount_khr, currency,
-          transaction_ref, raw_text, status, matched_at
-        )
-        VALUES (
-          ${input.propertyId},
-          NULL,
-          ${roundedUsd},
-          ${amountKhr},
-          ${input.currency},
-          ${input.transactionRef || null},
-          ${input.rawText || null},
-          'unmatched',
-          NULL
-        )
-        ON CONFLICT DO NOTHING
-        RETURNING id
-      ),
-      candidate AS (
-        SELECT inv.id
-        FROM invoices inv
-        CROSS JOIN claimed
-        WHERE inv.property_id = ${input.propertyId}
-          AND LOWER(COALESCE(inv.status, 'unpaid')) <> 'paid'
-          AND inv.month_year >= ${since}
-          AND ABS(
-            COALESCE(
-              inv.balance_usd,
-              CASE WHEN LOWER(COALESCE(inv.status, '')) = 'paid' THEN 0 ELSE inv.total_usd END
-            ) - ${roundedUsd}
-          ) < 0.02
-        ORDER BY inv.month_year ASC, inv.created_at ASC
-        LIMIT 1
-        FOR UPDATE OF inv
-      ),
-      updated AS (
-        UPDATE invoices inv
-        SET
-          paid_amount_usd = COALESCE(inv.paid_amount_usd, 0) + ${roundedUsd},
-          paid_amount_khr = COALESCE(inv.paid_amount_khr, 0) + ${amountKhr},
-          balance_usd = GREATEST(0, COALESCE(inv.total_usd, 0) - (COALESCE(inv.paid_amount_usd, 0) + ${roundedUsd})),
-          balance_khr = GREATEST(0, COALESCE(inv.total_khr, 0) - (COALESCE(inv.paid_amount_khr, 0) + ${amountKhr})),
-          status = CASE
-            WHEN COALESCE(inv.total_usd, 0) - (COALESCE(inv.paid_amount_usd, 0) + ${roundedUsd}) <= 0.01
-              THEN 'paid'
-            ELSE 'partial'
-          END,
-          payment_method = 'ABA PayWay',
-          paid_at = CASE
-            WHEN COALESCE(inv.total_usd, 0) - (COALESCE(inv.paid_amount_usd, 0) + ${roundedUsd}) <= 0.01
-              THEN NOW()
-            ELSE inv.paid_at
-          END
-        FROM candidate c
-        WHERE inv.id = c.id
-        RETURNING inv.id
-      ),
-      matched AS (
-        UPDATE payment_alerts pa
-        SET invoice_id = u.id, status = 'matched', matched_at = NOW()
-        FROM updated u
-        WHERE pa.id = (SELECT id FROM claimed)
-        RETURNING pa.id, pa.invoice_id
-      )
-      SELECT
-        c.id AS alert_id,
-        m.invoice_id,
-        m.id IS NOT NULL AS matched
-      FROM claimed c
-      LEFT JOIN matched m ON m.id = c.id;
-    `,
-  ]);
+  // 1. Claim the alert. The unique index on transaction_ref makes a retried
+  //    webhook a no-op instead of a second payment.
+  const claimed = await sql`
+    INSERT INTO payment_alerts (
+      property_id, invoice_id, amount_usd, amount_khr, currency,
+      transaction_ref, raw_text, status, matched_at
+    )
+    VALUES (
+      ${input.propertyId},
+      NULL,
+      ${roundedUsd},
+      ${Math.round(amountKhr)},
+      ${input.currency},
+      ${input.transactionRef || null},
+      ${input.rawText || null},
+      'unmatched',
+      NULL
+    )
+    ON CONFLICT DO NOTHING
+    RETURNING id;
+  `;
 
-  const rows = transactionResults[0] as Array<{
-    alert_id: string;
-    invoice_id: string | null;
-    matched: boolean;
-  }>;
-
-  if (rows.length === 0) {
+  if (claimed.length === 0) {
     return {
       matched: false,
       duplicate: true,
@@ -138,39 +81,82 @@ export async function recordPayment(input: PaymentInput): Promise<PaymentResult>
     };
   }
 
-  const row = rows[0];
-  return {
-    matched: row.matched,
-    invoiceId: row.invoice_id,
-    alertId: row.alert_id,
+  const alertId = claimed[0].id as string;
+
+  // 2. Find the oldest open invoice whose outstanding balance equals the amount.
+  const since = shiftBillingMonth(currentBillingMonth(), -4);
+  const candidates = await sql`
+    SELECT id
+    FROM invoices
+    WHERE property_id = ${input.propertyId}
+      AND LOWER(COALESCE(status, 'unpaid')) <> 'paid'
+      AND month_year >= ${since}
+      AND ABS(
+        COALESCE(balance_usd, CASE WHEN LOWER(status) = 'paid' THEN 0 ELSE total_usd END)
+        - ${roundedUsd}
+      ) < 0.02
+    ORDER BY month_year ASC, created_at ASC
+    LIMIT 1;
+  `;
+
+  if (candidates.length === 0) {
+    return {
+      matched: false,
+      invoiceId: null,
+      alertId,
+      amountUsd: roundedUsd,
+      reason: "No open invoice matched the amount",
+    };
+  }
+
+  const invoiceId = candidates[0].id as string;
+
+  // 3. Post it to the ledger, then mark the alert settled.
+  await recordLedgerPayment({
+    invoiceId,
+    propertyId: input.propertyId,
     amountUsd: roundedUsd,
-    reason: row.matched ? undefined : "No open invoice matched the amount",
-  };
+    amountKhr: Math.round(amountKhr),
+    currency: input.currency,
+    method: "ABA PayWay",
+    reference: input.transactionRef || null,
+    notes: input.rawText || null,
+    source: "payway",
+  });
+
+  await sql`
+    UPDATE payment_alerts
+    SET invoice_id = ${invoiceId}, status = 'matched', matched_at = NOW()
+    WHERE id = ${alertId};
+  `;
+
+  return { matched: true, invoiceId, alertId, amountUsd: roundedUsd };
 }
 
-/** Add a payment to an invoice and recompute its status. */
+/**
+ * Add a payment to an invoice and recompute its status.
+ *
+ * Kept for the manual alert-matching screen, which knows only the invoice and
+ * the alert amount; the ledger resolves the property from the invoice.
+ */
 export async function applyPaymentToInvoice(
   invoiceId: string,
   amountUsd: number,
   amountKhr: number,
   method: string
 ): Promise<void> {
-  await sql`
-    UPDATE invoices
-    SET
-      paid_amount_usd = COALESCE(paid_amount_usd, 0) + ${amountUsd},
-      paid_amount_khr = COALESCE(paid_amount_khr, 0) + ${amountKhr},
-      balance_usd = GREATEST(0, COALESCE(total_usd, 0) - (COALESCE(paid_amount_usd, 0) + ${amountUsd})),
-      balance_khr = GREATEST(0, COALESCE(total_khr, 0) - (COALESCE(paid_amount_khr, 0) + ${amountKhr})),
-      status = CASE
-        WHEN COALESCE(total_usd, 0) - (COALESCE(paid_amount_usd, 0) + ${amountUsd}) <= 0.01 THEN 'paid'
-        ELSE 'partial'
-      END,
-      payment_method = ${method},
-      paid_at = CASE
-        WHEN COALESCE(total_usd, 0) - (COALESCE(paid_amount_usd, 0) + ${amountUsd}) <= 0.01 THEN NOW()
-        ELSE paid_at
-      END
-    WHERE id = ${invoiceId};
+  const invoices = await sql`
+    SELECT property_id FROM invoices WHERE id = ${invoiceId} LIMIT 1;
   `;
+  if (invoices.length === 0) return;
+
+  await recordLedgerPayment({
+    invoiceId,
+    propertyId: invoices[0].property_id as string,
+    amountUsd,
+    amountKhr,
+    currency: "USD",
+    method,
+    source: "payway",
+  });
 }

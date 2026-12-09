@@ -144,7 +144,7 @@ export function PortalLinksDialog({
         ) : (
           <>
             <div className="flex justify-end">
-              <Button size="sm" className="h-8 text-xs gap-1.5" onClick={printPoster}>
+              <Button size="sm" className="h-9 text-xs gap-1.5" onClick={printPoster}>
                 <Printer className="size-3.5" /> Print / Save PDF
               </Button>
             </div>
@@ -157,16 +157,16 @@ export function PortalLinksDialog({
                     className="w-full max-w-[130px] mx-auto rounded-md"
                   />
                   <div className="text-sm font-bold">Room {link.roomNumber}</div>
-                  <div className="text-[10px] text-muted-foreground uppercase tracking-wider">
+                  <div className="text-micro text-muted-foreground uppercase tracking-wider">
                     Floor {link.floor ?? '—'} · {link.roomType}
                   </div>
-                  <div className="text-[10px] text-muted-foreground truncate">
+                  <div className="text-xs text-muted-foreground truncate">
                     {link.tenantName || 'Vacant'}
                   </div>
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-7 w-full text-[10px] gap-1"
+                    className="h-7 w-full text-xs gap-1"
                     onClick={() => copy(link.url)}
                   >
                     {copied === link.url ? <Check className="size-3" /> : <Copy className="size-3" />}
@@ -175,7 +175,7 @@ export function PortalLinksDialog({
                 </div>
               ))}
             </div>
-            <p className="text-[10px] text-muted-foreground text-center">
+            <p className="text-xs text-muted-foreground text-center">
               Links are signed and room-specific — a tenant cannot view another room by editing the URL.
             </p>
           </>

@@ -124,7 +124,8 @@ export async function POST(req: Request) {
     if (roomId) {
       const room = await sql`
         SELECT id FROM rooms
-        WHERE id = ${roomId} AND (property_id = ${property.id} OR landlord_id = ${landlordId});
+        WHERE id = ${roomId} AND (property_id = ${property.id}
+          OR (${landlord.modules === null} AND landlord_id = ${landlordId}));
       `;
       if (room.length === 0) {
         return NextResponse.json({ success: false, error: "Room not found" }, { status: 404 });

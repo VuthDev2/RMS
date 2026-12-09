@@ -21,12 +21,12 @@ function ModuleSkeleton() {
         {Array.from({ length: 4 }).map((_, i) => (
           <div
             key={i}
-            className="h-24 animate-pulse rounded-2xl border border-border/50 bg-muted/40"
+            className="h-24 animate-pulse rounded-xl border border-border/50 bg-muted/40"
             style={{ animationDelay: `${i * 80}ms` }}
           />
         ))}
       </div>
-      <div className="h-72 animate-pulse rounded-2xl border border-border/50 bg-muted/40" />
+      <div className="h-72 animate-pulse rounded-xl border border-border/50 bg-muted/40" />
       <span className="sr-only">{t.loading}</span>
     </div>
   );

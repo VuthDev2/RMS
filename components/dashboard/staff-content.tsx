@@ -23,6 +23,8 @@ import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/contexts/language-context';
+import { useConfirm } from '@/contexts/confirm-context';
+import { toast } from 'sonner';
 
 interface StaffRole {
   id: string;
@@ -54,6 +56,7 @@ const MODULES = [
 
 export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; role?: string }) {
   const { language } = useLanguage();
+  const confirm = useConfirm();
   const isKh = language === 'kh';
 
   const [roles, setRoles] = useState<StaffRole[]>([]);
@@ -118,6 +121,7 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
       setRoleModules(['rooms', 'residents', 'maintenance']);
       setShowRoleForm(false);
       await load();
+      toast.success(isKh ? 'បានបង្កើតតួនាទីថ្មី' : 'Role created');
     } catch (err: any) {
       setError(err?.message || 'Failed to create role');
     } finally {
@@ -142,6 +146,7 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
       setRoleId('');
       setShowMemberForm(false);
       await load();
+      toast.success(isKh ? 'បានបន្ថែមសមាជិកក្រុម' : 'Team member added');
     } catch (err: any) {
       setError(err?.message || 'Failed to add member');
     } finally {
@@ -155,7 +160,13 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    if (res.ok) await load();
+    if (res.ok) {
+      await load();
+      toast.success(isKh ? 'បានធ្វើបច្ចុប្បន្នភាព' : 'Changes saved');
+    } else {
+      const data = await res.json().catch(() => ({}));
+      toast.error(data.error || (isKh ? 'មិនអាចធ្វើបច្ចុប្បន្នភាពបានទេ' : 'Could not save changes'));
+    }
   };
 
   const copyInvite = async (member: StaffMember) => {
@@ -171,22 +182,50 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
   };
 
   const removeMember = async (id: string) => {
-    if (!confirm(isKh ? 'លុបសមាជិកនេះ?' : 'Remove this team member?')) return;
+    const ok = await confirm({
+      title: isKh ? 'លុបសមាជិកនេះ?' : 'Remove this team member?',
+      message: isKh
+        ? 'សមាជិកនេះនឹងលែងមានសិទ្ធិចូលប្រើផ្ទាំងគ្រប់គ្រងទៀតទេ។'
+        : 'They will lose access to the dashboard immediately.',
+      confirmLabel: isKh ? 'លុប' : 'Remove',
+      destructive: true,
+    });
+    if (!ok) return;
     const res = await fetch(`/api/staff/members/${id}`, { method: 'DELETE' });
-    if (res.ok) await load();
+    if (res.ok) {
+      await load();
+      toast.success(isKh ? 'បានលុបសមាជិក' : 'Member removed');
+    } else {
+      const data = await res.json().catch(() => ({}));
+      toast.error(data.error || (isKh ? 'មិនអាចលុបសមាជិកបានទេ' : 'Could not remove the member'));
+    }
   };
 
   const removeRole = async (id: string) => {
-    if (!confirm(isKh ? 'លុបតួនាទីនេះ? សមាជិកនឹងបាត់បង់សិទ្ធិ។' : 'Delete this role? Members lose its access.')) return;
+    const ok = await confirm({
+      title: isKh ? 'លុបតួនាទីនេះ?' : 'Delete this role?',
+      message: isKh
+        ? 'សមាជិកទាំងអស់ដែលមានតួនាទីនេះនឹងបាត់បង់សិទ្ធិចូលប្រើ។'
+        : 'Every member holding this role loses its access.',
+      confirmLabel: isKh ? 'លុប' : 'Delete',
+      destructive: true,
+    });
+    if (!ok) return;
     const res = await fetch(`/api/staff/roles?roleId=${id}`, { method: 'DELETE' });
-    if (res.ok) await load();
+    if (res.ok) {
+      await load();
+      toast.success(isKh ? 'បានលុបតួនាទី' : 'Role deleted');
+    } else {
+      const data = await res.json().catch(() => ({}));
+      toast.error(data.error || (isKh ? 'មិនអាចលុបតួនាទីបានទេ' : 'Could not delete the role'));
+    }
   };
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300 w-full pb-16">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground flex items-center gap-2">
             <Users className="size-5 text-primary" />
             {isKh ? 'ក្រុមការងារ & សិទ្ធិ' : 'Team & permissions'}
           </h1>
@@ -214,7 +253,10 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
       </div>
 
       {error && (
-        <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-xs text-destructive">
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-xs text-destructive"
+        >
           {error}
         </div>
       )}
@@ -232,7 +274,7 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
           { label: isKh ? 'តួនាទី' : 'Roles', value: stats.roles },
         ].map((s) => (
           <Card key={s.label} className="p-4 rounded-xl border border-border bg-card shadow-2xs">
-            <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">{s.label}</p>
+            <p className="text-micro uppercase tracking-wide text-muted-foreground font-semibold">{s.label}</p>
             <p className="text-2xl font-bold text-foreground mt-1 tabular-nums">{s.value}</p>
           </Card>
         ))}
@@ -244,19 +286,22 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
             <ShieldCheck className="size-4 text-primary" /> {isKh ? 'តួនាទីថ្មី' : 'New role'}
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs">{isKh ? 'ឈ្មោះតួនាទី' : 'Role name'}</Label>
-            <Input value={roleName} onChange={(e) => setRoleName(e.target.value)} placeholder={isKh ? 'អ្នកគិតលុយ' : 'Front desk'} className="h-9 text-xs rounded-xl" />
+            <Label htmlFor="role-name" className="text-xs">{isKh ? 'ឈ្មោះតួនាទី' : 'Role name'}</Label>
+            <Input id="role-name" value={roleName} onChange={(e) => setRoleName(e.target.value)} placeholder={isKh ? 'អ្នកគិតលុយ' : 'Front desk'} className="h-9 text-xs rounded-xl" />
           </div>
           <div className="space-y-2">
-            <Label className="text-xs">{isKh ? 'ម៉ូឌុលដែលអនុញ្ញាត' : 'Allowed modules'}</Label>
-            <div className="flex flex-wrap gap-2">
+            <div id="role-modules-label" className="text-xs font-medium leading-none">
+              {isKh ? 'ម៉ូឌុលដែលអនុញ្ញាត' : 'Allowed modules'}
+            </div>
+            <div role="group" aria-labelledby="role-modules-label" className="flex flex-wrap gap-2">
               {MODULES.map((m) => (
                 <button
                   key={m.id}
                   type="button"
                   onClick={() => toggleModule(m.id)}
+                  aria-pressed={roleModules.includes(m.id)}
                   className={cn(
-                    'px-3 h-8 rounded-lg border text-xs font-medium transition-colors',
+                    'px-3 h-9 rounded-lg border text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
                     roleModules.includes(m.id)
                       ? 'bg-primary text-primary-foreground border-primary'
                       : 'bg-background text-muted-foreground border-border hover:text-foreground'
@@ -286,23 +331,24 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label className="text-xs">{isKh ? 'ឈ្មោះពេញ' : 'Full name'}</Label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} className="h-9 text-xs rounded-xl" />
+              <Label htmlFor="member-name" className="text-xs">{isKh ? 'ឈ្មោះពេញ' : 'Full name'}</Label>
+              <Input id="member-name" value={name} onChange={(e) => setName(e.target.value)} className="h-9 text-xs rounded-xl" />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">{isKh ? 'អ៊ីមែល' : 'Email'}</Label>
-              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="staff@example.com" className="h-9 text-xs rounded-xl" />
+              <Label htmlFor="member-email" className="text-xs">{isKh ? 'អ៊ីមែល' : 'Email'}</Label>
+              <Input id="member-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="staff@example.com" className="h-9 text-xs rounded-xl" />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">{isKh ? 'ទូរស័ព្ទ' : 'Phone'}</Label>
-              <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="012 345 678" className="h-9 text-xs rounded-xl" />
+              <Label htmlFor="member-phone" className="text-xs">{isKh ? 'ទូរស័ព្ទ' : 'Phone'}</Label>
+              <Input id="member-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="012 345 678" className="h-9 text-xs rounded-xl" />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">{isKh ? 'តួនាទី' : 'Role'}</Label>
+              <Label htmlFor="member-role" className="text-xs">{isKh ? 'តួនាទី' : 'Role'}</Label>
               <select
+                id="member-role"
                 value={roleId}
                 onChange={(e) => setRoleId(e.target.value)}
-                className="h-9 w-full rounded-xl border border-border bg-background px-3 text-xs"
+                className="h-9 w-full rounded-xl border border-border bg-background px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring"
               >
                 <option value="">{isKh ? 'គ្មានតួនាទី' : 'No role yet'}</option>
                 {roles.map((r) => (
@@ -311,7 +357,7 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
               </select>
             </div>
           </div>
-          <p className="text-[10px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {isKh
               ? 'បុគ្គលិកត្រូវចុះឈ្មោះដោយអ៊ីមែលនេះ។ ពួកគេនឹងឃើញតែម៉ូឌុលក្នុងតួនាទីរបស់ពួកគេ។'
               : 'The staff member signs up with this email and then only reaches the modules granted to their role.'}
@@ -331,11 +377,14 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
       <Card className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
         <div className="px-5 py-3.5 border-b border-border/60 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-foreground">{isKh ? 'សមាជិកក្រុម' : 'Team members'}</h2>
-          <Badge variant="outline" className="text-[10px]">{members.length}</Badge>
+          <Badge variant="outline" className="text-xs">{members.length}</Badge>
         </div>
 
         {loading ? (
-          <div className="p-10 flex justify-center text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>
+          <div role="status" className="p-10 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <Loader2 aria-hidden className="size-5 animate-spin" />
+            {isKh ? 'កំពុងផ្ទុក…' : 'Loading…'}
+          </div>
         ) : members.length === 0 ? (
           <div className="p-10 text-center space-y-2">
             <Users className="size-8 mx-auto text-muted-foreground/40" />
@@ -347,27 +396,28 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
           <div className="divide-y divide-border/60">
             {members.map((m) => (
               <div key={m.id} className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
-                <div className="size-9 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0">
+                <div aria-hidden className="size-9 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0">
                   {m.full_name.slice(0, 2).toUpperCase()}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-semibold text-foreground truncate">{m.full_name}</p>
                     {!m.is_active && (
-                      <Badge variant="outline" className="text-[10px] text-muted-foreground">{isKh ? 'ផ្អាក' : 'Inactive'}</Badge>
+                      <Badge variant="outline" className="text-xs text-muted-foreground">{isKh ? 'ផ្អាក' : 'Inactive'}</Badge>
                     )}
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground mt-0.5">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground mt-0.5">
                     <span className="flex items-center gap-1"><Mail className="size-3" />{m.email}</span>
                     {m.phone && <span className="flex items-center gap-1"><Phone className="size-3" />{m.phone}</span>}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {isOwner ? (
                     <select
                       value={m.role_id || ''}
                       onChange={(e) => patchMember(m.id, { roleId: e.target.value })}
-                      className="h-8 rounded-lg border border-border bg-background px-2 text-[11px]"
+                      aria-label={isKh ? `តួនាទីសម្រាប់ ${m.full_name}` : `Role for ${m.full_name}`}
+                      className="h-9 rounded-lg border border-border bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring"
                     >
                       <option value="">{isKh ? 'គ្មានតួនាទី' : 'No role'}</option>
                       {roles.map((r) => (
@@ -375,13 +425,13 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
                       ))}
                     </select>
                   ) : (
-                    <Badge variant="outline" className="text-[10px]">{m.role_name || '—'}</Badge>
+                    <Badge variant="outline" className="text-xs">{m.role_name || '—'}</Badge>
                   )}
 
                   <Badge
                     variant="outline"
                     className={cn(
-                      'text-[10px] gap-1',
+                      'text-xs gap-1',
                       m.is_active ? 'text-emerald-600 border-emerald-500/30' : 'text-muted-foreground'
                     )}
                   >
@@ -394,7 +444,8 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
                         variant="ghost"
                         size="icon"
                         onClick={() => copyInvite(m)}
-                        className={cn('size-8 rounded-lg', copiedId === m.id ? 'text-emerald-600' : 'text-muted-foreground hover:text-foreground')}
+                        aria-label={copiedId === m.id ? (isKh ? 'បានចម្លងតំណអញ្ជើញ' : 'Invite link copied') : (isKh ? 'ចម្លងតំណអញ្ជើញ' : 'Copy invite link')}
+                        className={cn('size-9 rounded-lg', copiedId === m.id ? 'text-emerald-600' : 'text-muted-foreground hover:text-foreground')}
                         title={copiedId === m.id ? (isKh ? 'បានចម្លង' : 'Copied') : (isKh ? 'ចម្លងតំណអញ្ជើញ' : 'Copy invite link')}
                       >
                         {copiedId === m.id ? <CheckCircle2 className="size-3.5" /> : <Link2 className="size-3.5" />}
@@ -403,7 +454,12 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
                         variant="ghost"
                         size="icon"
                         onClick={() => patchMember(m.id, { isActive: !m.is_active })}
-                        className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
+                        aria-label={
+                          m.is_active
+                            ? (isKh ? `ផ្អាក ${m.full_name}` : `Deactivate ${m.full_name}`)
+                            : (isKh ? `ដំណើរការ ${m.full_name}` : `Activate ${m.full_name}`)
+                        }
+                        className="size-9 rounded-lg text-muted-foreground hover:text-foreground"
                         title={m.is_active ? 'Deactivate' : 'Activate'}
                       >
                         <Power className="size-3.5" />
@@ -412,7 +468,8 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
                         variant="ghost"
                         size="icon"
                         onClick={() => removeMember(m.id)}
-                        className="size-8 rounded-lg text-muted-foreground hover:text-destructive"
+                        aria-label={isKh ? `លុប ${m.full_name}` : `Remove ${m.full_name}`}
+                        className="size-9 rounded-lg text-muted-foreground hover:text-destructive"
                         title="Remove"
                       >
                         <Trash2 className="size-3.5" />
@@ -429,7 +486,7 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
       <Card className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
         <div className="px-5 py-3.5 border-b border-border/60 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-foreground">{isKh ? 'តួនាទី & សិទ្ធិ' : 'Roles & permissions'}</h2>
-          <Badge variant="outline" className="text-[10px]">{roles.length}</Badge>
+          <Badge variant="outline" className="text-xs">{roles.length}</Badge>
         </div>
         {roles.length === 0 ? (
           <p className="p-8 text-center text-xs text-muted-foreground">
@@ -445,7 +502,7 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
                 </div>
                 <div className="flex flex-wrap gap-1.5 flex-1">
                   {(r.modules || []).map((mod) => (
-                    <Badge key={mod} variant="secondary" className="text-[10px] font-medium">
+                    <Badge key={mod} variant="secondary" className="text-xs font-medium">
                       {MODULES.find((m) => m.id === mod)?.[isKh ? 'kh' : 'en'] || mod}
                     </Badge>
                   ))}
@@ -455,7 +512,8 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
                     variant="ghost"
                     size="icon"
                     onClick={() => removeRole(r.id)}
-                    className="size-8 rounded-lg text-muted-foreground hover:text-destructive shrink-0"
+                    aria-label={isKh ? `លុបតួនាទី ${r.name}` : `Delete role ${r.name}`}
+                    className="size-9 rounded-lg text-muted-foreground hover:text-destructive shrink-0"
                   >
                     <Trash2 className="size-3.5" />
                   </Button>

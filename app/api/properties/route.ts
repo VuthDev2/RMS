@@ -30,6 +30,7 @@ export async function GET() {
         LIMIT 1
       ) act ON TRUE
       WHERE p.landlord_id = ${landlord.landlordId}
+        AND (${landlord.modules === null} OR p.id = ${landlord.property.id})
       GROUP BY p.id
       ORDER BY p.created_at ASC;
     `;
@@ -56,6 +57,7 @@ export async function GET() {
         LIMIT 1
       ) t ON TRUE
       WHERE p.landlord_id = ${landlord.landlordId}
+        AND (${landlord.modules === null} OR p.id = ${landlord.property.id})
       ORDER BY p.created_at ASC, r.floor ASC, r.room_number ASC;
     `;
 
@@ -85,6 +87,9 @@ export async function POST(req: Request) {
     const landlord = await getCurrentLandlord("settings");
     if (!landlord) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+    if (landlord.modules !== null) {
+      return NextResponse.json({ success: false, error: "Only the owner can create properties" }, { status: 403 });
     }
 
     const body = await req.json();
@@ -157,6 +162,10 @@ export async function PUT(req: Request) {
       fixedFees,
       firstBillIncludeUtilities,
       telegramChatId,
+      graceDays,
+      lateFeeType,
+      lateFeeValue,
+      lateFeeCapUsd,
     } = body;
 
     // Recurring fixed fees (WiFi, parking, …) are stored as a small JSON list.
@@ -174,6 +183,23 @@ export async function PUT(req: Request) {
         ? null
         : Math.min(28, Math.max(1, parseInt(String(billingDay), 10) || 1));
 
+    // Late-fee policy. 'none' disables the whole feature rather than charging 0.
+    const normalizedLateFeeType = ["none", "flat", "percent"].includes(String(lateFeeType))
+      ? String(lateFeeType)
+      : null;
+    const normalizedGraceDays =
+      graceDays === undefined || graceDays === null || graceDays === ""
+        ? null
+        : Math.min(365, Math.max(0, parseInt(String(graceDays), 10) || 0));
+    const normalizedLateFeeValue =
+      lateFeeValue === undefined || lateFeeValue === null || lateFeeValue === ""
+        ? null
+        : Math.max(0, Number(lateFeeValue) || 0);
+    const normalizedLateFeeCap =
+      lateFeeCapUsd === undefined || lateFeeCapUsd === null || lateFeeCapUsd === ""
+        ? null
+        : Math.max(0, Number(lateFeeCapUsd) || 0);
+
     const updated = await sql`
       UPDATE properties
       SET 
@@ -187,6 +213,10 @@ export async function PUT(req: Request) {
         exchange_rate = COALESCE(${exchangeRate}, exchange_rate),
         default_rent_usd = COALESCE(${defaultRentUsd}, default_rent_usd),
         billing_day = COALESCE(${normalizedBillingDay}, billing_day),
+        grace_days = COALESCE(${normalizedGraceDays}, grace_days),
+        late_fee_type = COALESCE(${normalizedLateFeeType}, late_fee_type),
+        late_fee_value = COALESCE(${normalizedLateFeeValue}, late_fee_value),
+        late_fee_cap_usd = COALESCE(${normalizedLateFeeCap}, late_fee_cap_usd),
         fixed_fees = COALESCE(${normalizedFees ? JSON.stringify(normalizedFees) : null}::jsonb, fixed_fees),
         first_bill_include_utilities = COALESCE(${typeof firstBillIncludeUtilities === "boolean" ? firstBillIncludeUtilities : null}, first_bill_include_utilities),
         telegram_chat_id = COALESCE(${telegramChatId ? String(telegramChatId).trim().slice(0, 64) : null}, telegram_chat_id),

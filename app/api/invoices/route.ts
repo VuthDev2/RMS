@@ -3,6 +3,7 @@ import { sql } from "@/lib/neon/db";
 import { getCurrentLandlord } from "@/lib/auth/landlord";
 import { currentBillingMonth, isBillingMonth } from "@/lib/billing";
 import { effectiveInvoiceStatus } from "@/lib/billing/invoice-status";
+import { generateMonthlyInvoices } from "@/lib/billing/generate";
 
 // GET /api/invoices?month=YYYY-MM
 export async function GET(req: Request) {
@@ -32,10 +33,17 @@ export async function GET(req: Request) {
           COALESCE(inv.paid_amount_usd, CASE WHEN inv.status = 'paid' THEN inv.total_usd ELSE 0.00 END) as paid_amount_usd,
           inv.status,
           COALESCE(inv.payment_method, 'Pending') as payment_method,
-          inv.paid_at
+          inv.paid_at,
+          -- The tenant the invoice was issued to, not whoever lives there now.
+          COALESCE(inv.tenant_name, 'No tenant on record') as tenant_name,
+          inv.tenant_phone,
+          to_char(COALESCE(inv.due_date, (inv.month_year || '-01')::date), 'YYYY-MM-DD') as due_date,
+          (SELECT COUNT(*)::int FROM payments p
+            WHERE p.invoice_id = inv.id AND p.voided_at IS NULL) as payment_count
         FROM invoices inv
         WHERE inv.room_id = ${roomId}
-          AND (inv.property_id = ${property.id} OR inv.landlord_id = ${landlordId})
+          AND (inv.property_id = ${property.id}
+            OR (${landlord.modules === null} AND inv.landlord_id = ${landlordId}))
         ORDER BY inv.month_year DESC
         LIMIT 24;
       `;
@@ -48,6 +56,7 @@ export async function GET(req: Request) {
             status: invoice.status,
             monthYear: invoice.month_year,
             balanceUsd: invoice.balance_usd,
+            dueDate: invoice.due_date,
           }),
         })),
       });
@@ -61,8 +70,10 @@ export async function GET(req: Request) {
         inv.room_id,
         r.room_number,
         r.floor,
-        COALESCE(t.full_name, 'No Tenant') as tenant_name,
-        COALESCE(t.phone, '—') as tenant_phone,
+        -- Snapshot first: an invoice keeps the name it was issued to.
+        COALESCE(inv.tenant_name, t.full_name, 'No tenant') as tenant_name,
+        COALESCE(inv.tenant_phone, t.phone, '—') as tenant_phone,
+        inv.tenant_id,
         inv.room_rent_usd,
         inv.electric_cost_khr,
         inv.water_cost_khr,
@@ -78,13 +89,22 @@ export async function GET(req: Request) {
         inv.notes,
         inv.paid_at,
         inv.created_at,
+        to_char(COALESCE(inv.due_date, (inv.month_year || '-01')::date), 'YYYY-MM-DD') as due_date,
+        inv.late_fee_usd,
+        GREATEST(0, CURRENT_DATE - COALESCE(inv.due_date, (inv.month_year || '-01')::date))::int as days_past_due,
+        (SELECT COUNT(*)::int FROM payments p
+          WHERE p.invoice_id = inv.id AND p.voided_at IS NULL) as payment_count,
+        (SELECT p.receipt_number FROM payments p
+          WHERE p.invoice_id = inv.id AND p.voided_at IS NULL
+          ORDER BY p.received_at DESC, p.created_at DESC LIMIT 1) as last_receipt_number,
         COALESCE(m.electric_new - m.electric_old, 0) as electricity_kwh,
         COALESCE(m.water_new - m.water_old, 0) as water_m3
       FROM invoices inv
       JOIN rooms r ON r.id = inv.room_id
       LEFT JOIN tenants t ON t.room_id = r.id AND LOWER(t.status) = 'active'
       LEFT JOIN meter_readings m ON m.room_id = r.id AND m.month_year = inv.month_year
-      WHERE (inv.property_id = ${property.id} OR inv.landlord_id = ${landlordId})
+      WHERE (inv.property_id = ${property.id}
+          OR (${landlord.modules === null} AND inv.landlord_id = ${landlordId}))
         AND inv.month_year = ${month}
       ORDER BY r.room_number ASC, inv.created_at DESC;
     `;
@@ -95,6 +115,7 @@ export async function GET(req: Request) {
         status: invoice.status,
         monthYear: invoice.month_year,
         balanceUsd: invoice.balance_usd,
+        dueDate: invoice.due_date,
       }),
     }));
 
@@ -124,106 +145,21 @@ export async function POST(req: Request) {
     }
 
     const { property, landlordId } = landlord;
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const month = isBillingMonth(body?.month) ? body.month : currentBillingMonth();
 
-    const exRate = property.exchange_rate || 4100;
-    const elRate = property.electric_rate_khr || 1000;
-    const wtRate = property.water_rate_khr || 2000;
-    const gbRate = property.garbage_fee_khr || 5000;
-    const fixedFees = Array.isArray(property.fixed_fees) ? property.fixed_fees : [];
-    const fixedFeesUsd = fixedFees.reduce(
-      (sum, fee) => sum + (Number(fee?.amountUsd) || 0),
-      0
-    );
-    const fixedFeesNote = fixedFees.length
-      ? fixedFees
-          .map((fee) => `${fee.label} $${(Number(fee?.amountUsd) || 0).toFixed(2)}`)
-          .join(', ')
-      : null;
-
-    // Fetch all occupied rooms and their meter readings for this month
-    const occupiedRooms = await sql`
-      SELECT 
-        r.id as room_id,
-        r.room_number,
-        r.price_usd,
-        t.id as tenant_id,
-        t.full_name as tenant_name,
-        COALESCE(m.electric_new - m.electric_old, 0) as electric_used,
-        COALESCE(m.water_new - m.water_old, 0) as water_used
-      FROM rooms r
-      LEFT JOIN tenants t ON t.room_id = r.id AND LOWER(t.status) = 'active'
-      LEFT JOIN meter_readings m ON m.room_id = r.id AND m.month_year = ${month}
-      WHERE (r.property_id = ${property.id} OR r.landlord_id = ${landlordId})
-        AND t.id IS NOT NULL;
-    `;
-
-    let generatedCount = 0;
-
-    for (const item of occupiedRooms) {
-      const rentUsd =
-        Number(item.price_usd) || Number(property.default_rent_usd) || 65;
-      const rentKhr = rentUsd * exRate;
-      const elCostKhr = item.electric_used * elRate;
-      const wtCostKhr = item.water_used * wtRate;
-      const totalKhr = rentKhr + elCostKhr + wtCostKhr + gbRate + fixedFeesUsd * exRate;
-      const totalUsd = Math.round((totalKhr / exRate) * 100) / 100;
-      const invNum = `INV-${month.replace('-', '')}-${property.id.slice(0, 8)}-${item.room_number.replace(/\D/g, '') || item.room_id.slice(0, 8)}`;
-
-      const inserted = await sql`
-        INSERT INTO invoices (
-          property_id,
-          landlord_id,
-          room_id,
-          invoice_number,
-          month_year,
-          room_rent_usd,
-          electric_cost_khr,
-          water_cost_khr,
-          garbage_cost_khr,
-          total_khr,
-          total_usd,
-          paid_amount_usd,
-          paid_amount_khr,
-          balance_usd,
-          balance_khr,
-          status,
-          payment_method,
-          notes
-        )
-        VALUES (
-          ${property.id},
-          ${landlordId},
-          ${item.room_id},
-          ${invNum},
-          ${month},
-          ${rentUsd},
-          ${elCostKhr},
-          ${wtCostKhr},
-          ${gbRate},
-          ${totalKhr},
-          ${totalUsd},
-          0.00,
-          0.00,
-          ${totalUsd},
-          ${totalKhr},
-          'pending',
-          'Pending',
-          ${fixedFeesNote}
-        )
-        ON CONFLICT (invoice_number) DO NOTHING
-        RETURNING id;
-      `;
-      if (inserted.length > 0) {
-        generatedCount++;
-      }
-    }
+    const result = await generateMonthlyInvoices({
+      property,
+      landlordId,
+      month,
+      isOwner: landlord.modules === null,
+    });
 
     return NextResponse.json({
       success: true,
-      message: `Generated invoices for ${generatedCount} occupied room(s) for ${month}!`,
-      count: generatedCount,
+      message: `Generated ${result.generated} and updated ${result.updated} invoice(s) for ${month}.`,
+      count: result.generated,
+      updated: result.updated,
     });
   } catch (error: any) {
     console.error("Error bulk generating invoices:", error);

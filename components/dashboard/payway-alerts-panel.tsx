@@ -96,25 +96,25 @@ export function PaywayAlertsPanel() {
           </div>
           <div>
             <h3 className="text-sm font-bold text-foreground">PayWay payments</h3>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               ABA / PayWay alerts matched to invoices by amount
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           {unmatched.length > 0 && (
-            <Badge className="bg-amber-500/10 text-amber-600 border-amber-500/20 text-[10px] font-bold">
+            <Badge className="bg-amber-500/10 text-amber-600 border-amber-500/20 text-xs font-bold">
               {unmatched.length} to review
             </Badge>
           )}
-          <Button variant="ghost" size="icon" className="size-8" onClick={load} disabled={loading}>
+          <Button variant="ghost" size="icon" className="size-9" onClick={load} disabled={loading}>
             <RefreshCcw className={cn('size-3.5', loading && 'animate-spin')} />
           </Button>
         </div>
       </div>
 
       {!configured && (
-        <div className="flex items-start gap-2 p-3 rounded-lg bg-muted/40 border border-border/60 text-[11px] text-muted-foreground">
+        <div className="flex items-start gap-2 p-3 rounded-lg bg-muted/40 border border-border/60 text-xs text-muted-foreground">
           <Info className="size-3.5 shrink-0 mt-0.5" />
           <span>
             Set <code className="font-mono">PAYWAY_WEBHOOK_SECRET</code> and post PayWay notifications to{' '}
@@ -125,7 +125,7 @@ export function PaywayAlertsPanel() {
       )}
 
       {error && (
-        <div className="flex items-center gap-2 p-3 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-semibold text-rose-600">
+        <div className="flex items-center gap-2 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-600">
           <AlertTriangle className="size-3.5" /> {error}
         </div>
       )}
@@ -149,16 +149,16 @@ export function PaywayAlertsPanel() {
                 <div className="text-xs space-y-0.5 min-w-0">
                   <div className="font-mono font-bold text-sm">
                     ${Number(alert.amount_usd).toFixed(2)}
-                    <span className="text-[10px] text-muted-foreground font-normal ml-2">
+                    <span className="text-xs text-muted-foreground font-normal ml-2">
                       {Math.round(Number(alert.amount_khr)).toLocaleString()} ៛
                     </span>
                   </div>
-                  <div className="text-[10px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     {alert.transaction_ref ? `Ref ${alert.transaction_ref} · ` : ''}
                     {new Date(alert.received_at).toLocaleString('en-GB')}
                   </div>
                   {alert.raw_text && (
-                    <p className="text-[10px] text-muted-foreground line-clamp-2 break-words">{alert.raw_text}</p>
+                    <p className="text-xs text-muted-foreground line-clamp-2 break-words">{alert.raw_text}</p>
                   )}
                 </div>
 
@@ -166,7 +166,7 @@ export function PaywayAlertsPanel() {
                   <select
                     value={selection[alert.id] || ''}
                     onChange={e => setSelection(prev => ({ ...prev, [alert.id]: e.target.value }))}
-                    className="h-8 rounded-lg border border-border bg-background px-2 text-[11px] max-w-[220px]"
+                    className="h-9 rounded-lg border border-border bg-background px-2 text-xs max-w-[220px]"
                   >
                     <option value="">Select an invoice…</option>
                     {openInvoices.map(inv => (
@@ -177,7 +177,7 @@ export function PaywayAlertsPanel() {
                   </select>
                   <Button
                     size="sm"
-                    className="h-8 text-[11px] gap-1"
+                    className="h-9 text-xs gap-1"
                     disabled={!selection[alert.id] || busy === alert.id}
                     onClick={() => act(alert.id, { invoiceId: selection[alert.id] })}
                   >
@@ -187,7 +187,7 @@ export function PaywayAlertsPanel() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-8 text-[11px] gap-1 text-muted-foreground"
+                    className="h-9 text-xs gap-1 text-muted-foreground"
                     disabled={busy === alert.id}
                     onClick={() => act(alert.id, { ignore: true })}
                   >
@@ -202,9 +202,9 @@ export function PaywayAlertsPanel() {
 
       {recent.length > 0 && (
         <div className="space-y-1.5 pt-2 border-t border-border/40">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60">Recently settled</p>
+          <p className="text-micro font-bold uppercase tracking-widest text-muted-foreground/60">Recently settled</p>
           {recent.map(alert => (
-            <div key={alert.id} className="flex items-center justify-between text-[11px]">
+            <div key={alert.id} className="flex items-center justify-between text-xs">
               <span className="text-muted-foreground truncate">
                 {alert.status === 'ignored' ? 'Ignored' : `Room ${alert.room_number || '—'}`}
                 {alert.invoice_number ? ` · ${alert.invoice_number}` : ''}

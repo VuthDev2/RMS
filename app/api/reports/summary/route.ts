@@ -38,9 +38,16 @@ export async function GET() {
     const roomRows = await sql`
       SELECT
         count(*) as count,
-        count(*) FILTER (WHERE status = 'occupied') as occupied
-      FROM rooms
-      WHERE property_id = ${property.id} OR landlord_id = ${landlordId};
+        count(*) FILTER (WHERE act.tenant_id IS NOT NULL) as occupied
+      FROM rooms r
+      LEFT JOIN LATERAL (
+        SELECT t.id AS tenant_id
+        FROM tenants t
+        WHERE t.room_id = r.id AND LOWER(t.status) = 'active'
+        LIMIT 1
+      ) act ON TRUE
+      WHERE r.property_id = ${property.id}
+        OR (${landlord.modules === null} AND r.landlord_id = ${landlordId});
     `;
     const totalRooms = parseInt(roomRows[0]?.count || 0, 10) || 0;
     const currentlyOccupiedRooms = parseInt(roomRows[0]?.occupied || 0, 10) || 0;
@@ -51,14 +58,27 @@ export async function GET() {
         inv.month_year,
         count(inv.id) as invoice_count,
         count(DISTINCT inv.room_id) as billed_rooms,
-        SUM(CASE WHEN inv.status = 'paid' THEN inv.total_usd ELSE COALESCE(inv.paid_amount_usd, 0) END) as collected_usd,
-        SUM(CASE WHEN inv.status = 'paid' THEN inv.total_khr ELSE COALESCE(inv.paid_amount_khr, 0) END) as collected_khr,
-        SUM(CASE WHEN inv.status = 'paid' THEN inv.room_rent_usd ELSE 0 END) as rent_usd,
-        SUM(inv.electric_cost_khr) as electric_khr,
-        SUM(inv.water_cost_khr) as water_khr,
-        SUM(inv.garbage_cost_khr) as garbage_khr
+        SUM(COALESCE(inv.paid_amount_usd, 0)) as collected_usd,
+        SUM(COALESCE(inv.paid_amount_khr, 0)) as collected_khr,
+        -- Each component's collected share: payments are not tagged by component,
+        -- so an invoice's money is split in the same proportion as its charges.
+        -- Partial payments are therefore included, and the four parts add up to
+        -- the collected total instead of only counting fully-paid invoices.
+        SUM(CASE WHEN inv.total_usd > 0
+          THEN inv.room_rent_usd * COALESCE(inv.paid_amount_usd, 0) / inv.total_usd
+          ELSE 0 END) as rent_usd,
+        SUM(CASE WHEN inv.total_khr > 0
+          THEN inv.electric_cost_khr * COALESCE(inv.paid_amount_usd, 0) / inv.total_khr
+          ELSE 0 END) as electric_usd,
+        SUM(CASE WHEN inv.total_khr > 0
+          THEN inv.water_cost_khr * COALESCE(inv.paid_amount_usd, 0) / inv.total_khr
+          ELSE 0 END) as water_usd,
+        SUM(CASE WHEN inv.total_khr > 0
+          THEN inv.garbage_cost_khr * COALESCE(inv.paid_amount_usd, 0) / inv.total_khr
+          ELSE 0 END) as garbage_usd
       FROM invoices inv
-      WHERE inv.property_id = ${property.id} OR inv.landlord_id = ${landlordId}
+      WHERE inv.property_id = ${property.id}
+        OR (${landlord.modules === null} AND inv.landlord_id = ${landlordId})
       GROUP BY inv.month_year
       ORDER BY inv.month_year DESC;
     `;
@@ -71,7 +91,8 @@ export async function GET() {
         SUM(GREATEST(0, m.water_new - m.water_old)) as total_water_m3
       FROM meter_readings m
       JOIN rooms r ON r.id = m.room_id
-      WHERE r.property_id = ${property.id} OR r.landlord_id = ${landlordId}
+      WHERE r.property_id = ${property.id}
+        OR (${landlord.modules === null} AND r.landlord_id = ${landlordId})
       GROUP BY m.month_year;
     `;
 
@@ -115,6 +136,8 @@ export async function GET() {
           ? parseInt(invData.billed_rooms, 10) || 0
           : 0;
       const rentCollectedUsd = invData ? parseFloat(invData.rent_usd || 0) : 0;
+      const electricCollectedUsd = invData ? parseFloat(invData.electric_usd || 0) : 0;
+      const waterCollectedUsd = invData ? parseFloat(invData.water_usd || 0) : 0;
 
       if (isCurrent) {
         currentMonthUsd = collectedUsd;
@@ -137,9 +160,11 @@ export async function GET() {
         occupancyRate,
         rentCollected: Math.round(rentCollectedUsd),
         electricityKwh: Math.round(kwh),
-        electricityCollected: Math.round(((kwh * (property.electric_rate_khr || 1000)) / exRate) * 100) / 100,
+        // Collected money per utility, not usage valued at today's tariff, so the
+        // breakdown always reconciles to totalCollectedUsd.
+        electricityCollected: Math.round(electricCollectedUsd * 100) / 100,
         waterM3: Math.round(m3),
-        waterCollected: Math.round(((m3 * (property.water_rate_khr || 2000)) / exRate) * 100) / 100,
+        waterCollected: Math.round(waterCollectedUsd * 100) / 100,
         totalCollectedUsd: Math.round(collectedUsd * 100) / 100,
         totalCollectedKhr: Math.round(collectedKhr),
         status: isCurrent ? ("Current" as const) : ("Closed" as const),

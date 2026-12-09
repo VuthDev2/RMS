@@ -266,8 +266,8 @@ export function Sidebar({
                 <Building2 className="size-4.5" />
               </div>
               <div className="flex flex-col min-w-0 overflow-hidden">
-                <span className="text-sm font-bold text-foreground leading-tight tracking-tight whitespace-nowrap">Dormify</span>
-                <span className="text-[10px] text-muted-foreground truncate leading-none mt-0.5 whitespace-nowrap">
+                <span className="text-sm font-bold text-foreground leading-tight tracking-tight whitespace-nowrap">BONTOB</span>
+                <span className="text-xs text-muted-foreground truncate leading-none mt-0.5 whitespace-nowrap">
                   {t.brand_tagline}
                 </span>
               </div>
@@ -282,7 +282,7 @@ export function Sidebar({
                     e.stopPropagation();
                     toggleSidebar();
                   }}
-                  className="size-8 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer shrink-0"
+                  className="size-9 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer shrink-0"
                   aria-label={
                     isCollapsed
                       ? (isKh ? 'ខ្ទាស់របារចំហៀង' : 'Pin sidebar')
@@ -311,7 +311,7 @@ export function Sidebar({
           {menuGroups.map((group, i) => (
             <div key={i} className="space-y-1">
               {group.label && isExpanded && (
-                <h3 className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80 whitespace-nowrap overflow-hidden">
+                <h3 className="px-3 py-1 text-micro font-semibold uppercase tracking-wider text-muted-foreground/80 whitespace-nowrap overflow-hidden">
                   {group.label}
                 </h3>
               )}
@@ -428,8 +428,8 @@ export function Sidebar({
                     <Building2 className="size-4.5" />
                   </div>
                   <div className="flex flex-col min-w-0">
-                    <span className="text-sm font-bold text-foreground leading-tight tracking-tight">Dormify</span>
-                    <span className="text-[10px] text-muted-foreground truncate leading-none mt-0.5">
+                    <span className="text-sm font-bold text-foreground leading-tight tracking-tight">BONTOB</span>
+                    <span className="text-xs text-muted-foreground truncate leading-none mt-0.5">
                       {t.brand_tagline}
                     </span>
                   </div>
@@ -439,7 +439,7 @@ export function Sidebar({
                   variant="ghost"
                   size="icon"
                   onClick={onMobileClose}
-                  className="size-8 rounded-lg text-muted-foreground hover:bg-muted cursor-pointer"
+                  className="size-9 rounded-lg text-muted-foreground hover:bg-muted cursor-pointer"
                   aria-label={isKh ? 'បិទម៉ឺនុយ' : 'Close menu'}
                 >
                   <X className="size-4" />
@@ -451,7 +451,7 @@ export function Sidebar({
                 {menuGroups.map((group, i) => (
                   <div key={i} className="space-y-1">
                     {group.label && (
-                      <h3 className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+                      <h3 className="px-3 py-1 text-micro font-semibold uppercase tracking-wider text-muted-foreground/80">
                         {group.label}
                       </h3>
                     )}

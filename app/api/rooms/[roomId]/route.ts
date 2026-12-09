@@ -37,11 +37,12 @@ export async function PUT(
       UPDATE rooms
       SET
         room_number = COALESCE(${roomNumber}, room_number),
-        floor = COALESCE(${floor ? parseInt(floor, 10) : null}, floor),
-        price_usd = COALESCE(${priceUsd ? parseFloat(priceUsd) : null}, price_usd),
+        floor = COALESCE(${floor !== undefined ? parseInt(String(floor), 10) : null}, floor),
+        price_usd = COALESCE(${priceUsd !== undefined ? parseFloat(String(priceUsd)) : null}, price_usd),
         room_type = COALESCE(${roomType}, room_type),
         status = COALESCE(${status}, status)
-      WHERE id = ${roomId} AND (property_id = ${landlord.property.id} OR landlord_id = ${landlord.landlordId})
+      WHERE id = ${roomId} AND (property_id = ${landlord.property.id}
+        OR (${landlord.modules === null} AND landlord_id = ${landlord.landlordId}))
       RETURNING *;
     `;
 
@@ -75,7 +76,8 @@ export async function DELETE(
 
     const owned = await sql`
       SELECT id FROM rooms
-      WHERE id = ${roomId} AND (property_id = ${landlord.property.id} OR landlord_id = ${landlord.landlordId})
+      WHERE id = ${roomId} AND (property_id = ${landlord.property.id}
+        OR (${landlord.modules === null} AND landlord_id = ${landlord.landlordId}))
       LIMIT 1;
     `;
     if (owned.length === 0) {
@@ -102,7 +104,8 @@ export async function DELETE(
 
     await sql`
       DELETE FROM rooms
-      WHERE id = ${roomId} AND (property_id = ${landlord.property.id} OR landlord_id = ${landlord.landlordId});
+      WHERE id = ${roomId} AND (property_id = ${landlord.property.id}
+        OR (${landlord.modules === null} AND landlord_id = ${landlord.landlordId}));
     `;
 
     return NextResponse.json({

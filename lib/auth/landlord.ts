@@ -22,6 +22,10 @@ export interface LandlordProperty {
   fixed_fees?: Array<{ label: string; amountUsd: number }> | null;
   first_bill_include_utilities?: boolean | null;
   telegram_chat_id?: string | null;
+  grace_days?: number | null;
+  late_fee_type?: "none" | "flat" | "percent" | null;
+  late_fee_value?: number | null;
+  late_fee_cap_usd?: number | null;
 }
 
 /** Modules a staff member may not open unless their role grants them. */

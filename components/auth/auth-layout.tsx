@@ -23,7 +23,7 @@ interface AuthLayoutProps {
 /**
  * Production-ready, minimalist centered split-card authentication layout.
  * Unified max-w-[1240px] width across all auth pages.
- * The Dormify logo and "Back to site" are paired in the top row of the left panel,
+ * The BONTOB logo and "Back to site" are paired in the top row of the left panel,
  * perfectly aligning horizontally with the status badge on the right panel.
  */
 export function AuthLayout({
@@ -67,7 +67,7 @@ export function AuthLayout({
                   <Building2 aria-hidden className="size-4.5" />
                 </span>
                 <span className="text-base font-bold tracking-tight text-foreground">
-                  Dormify
+                  BONTOB
                 </span>
               </Link>
 

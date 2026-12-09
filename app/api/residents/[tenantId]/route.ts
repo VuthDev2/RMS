@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/neon/db";
 import { getCurrentLandlord } from "@/lib/auth/landlord";
+import { activeTenancyForTenant, settleTenancy } from "@/lib/tenancy/settlement";
 
 // PUT /api/residents/[tenantId]
 export async function PUT(
@@ -32,7 +33,8 @@ export async function PUT(
     if (roomId !== undefined && roomId !== null) {
       const room = await sql`
         SELECT id FROM rooms
-        WHERE id = ${roomId} AND (property_id = ${landlord.property.id} OR landlord_id = ${landlord.landlordId});
+        WHERE id = ${roomId} AND (property_id = ${landlord.property.id}
+          OR (${landlord.modules === null} AND landlord_id = ${landlord.landlordId}));
       `;
       if (room.length === 0) {
         return NextResponse.json({ success: false, error: "Room not found" }, { status: 404 });
@@ -65,12 +67,27 @@ export async function PUT(
         status = COALESCE(${status}, status),
         deposit_usd = COALESCE(${depositUsd !== undefined ? parseFloat(depositUsd) : null}, deposit_usd),
         lease_end = COALESCE(${leaseEnd}, lease_end)
-      WHERE id = ${tenantId} AND (property_id = ${landlord.property.id} OR landlord_id = ${landlord.landlordId})
+      WHERE id = ${tenantId} AND (property_id = ${landlord.property.id}
+        OR (${landlord.modules === null} AND landlord_id = ${landlord.landlordId}))
       RETURNING *;
     `;
 
     if (updated.length === 0) {
       return NextResponse.json({ success: false, error: "Tenant not found" }, { status: 404 });
+    }
+
+    // Keep the live tenancy in step with the tenant record: a room change moves
+    // the contract, and the rent follows the new room's price.
+    if (roomId !== undefined && roomId !== null) {
+      const tenancy = await activeTenancyForTenant(tenantId, landlord.property.id);
+      if (tenancy && tenancy.roomId !== roomId) {
+        const room = await sql`SELECT price_usd FROM rooms WHERE id = ${roomId} LIMIT 1;`;
+        await sql`
+          UPDATE tenancies
+          SET room_id = ${roomId}, rent_usd = ${Number(room[0]?.price_usd) || 0}, updated_at = now()
+          WHERE id = ${tenancy.id};
+        `;
+      }
     }
 
     return NextResponse.json({
@@ -84,7 +101,13 @@ export async function PUT(
   }
 }
 
-// DELETE /api/residents/[tenantId] - Move out tenant
+/**
+ * DELETE /api/residents/[tenantId] - Move out tenant
+ *
+ * Kept for existing callers. It no longer deletes the person: it ends the
+ * tenancy and settles the deposit, so the room's history and the money record
+ * survive. Use POST .../move-out to record deductions.
+ */
 export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ tenantId: string }> }
@@ -98,31 +121,38 @@ export async function DELETE(
     const { tenantId } = await params;
 
     const existing = await sql`
-      SELECT room_id FROM tenants 
-      WHERE id = ${tenantId} AND (property_id = ${landlord.property.id} OR landlord_id = ${landlord.landlordId});
+      SELECT id FROM tenants
+      WHERE id = ${tenantId} AND (property_id = ${landlord.property.id}
+        OR (${landlord.modules === null} AND landlord_id = ${landlord.landlordId}));
     `;
-
-    if (existing.length > 0 && existing[0].room_id) {
-      // Mark room as vacant
-      await sql`
-        UPDATE rooms 
-        SET status = 'vacant' 
-        WHERE id = ${existing[0].room_id}
-          AND (property_id = ${landlord.property.id} OR landlord_id = ${landlord.landlordId});
-      `;
-    }
-
-    await sql`
-      DELETE FROM tenants 
-      WHERE id = ${tenantId} AND (property_id = ${landlord.property.id} OR landlord_id = ${landlord.landlordId});
-    `;
-
     if (existing.length === 0) {
       return NextResponse.json({ success: false, error: "Tenant not found" }, { status: 404 });
     }
 
+    const tenancy = await activeTenancyForTenant(tenantId, landlord.property.id);
+    if (!tenancy) {
+      // No tenancy on record (legacy row): just free the room and mark the person.
+      await sql`
+        UPDATE rooms SET status = 'vacant'
+        WHERE id = (SELECT room_id FROM tenants WHERE id = ${tenantId});
+      `;
+      await sql`UPDATE tenants SET status = 'Moved Out' WHERE id = ${tenantId};`;
+      return NextResponse.json({
+        success: true,
+        message: "Tenant moved out and room marked as vacant successfully",
+      });
+    }
+
+    const statement = await settleTenancy({
+      tenancyId: tenancy.id,
+      propertyId: landlord.property.id,
+      reason: "Moved out",
+      receivedBy: landlord.landlordId,
+    });
+
     return NextResponse.json({
       success: true,
+      statement,
       message: "Tenant moved out and room marked as vacant successfully",
     });
   } catch (error: any) {

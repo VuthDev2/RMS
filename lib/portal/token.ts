@@ -10,7 +10,12 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  */
 
 function getSecret(): string {
-  const secret = process.env.PORTAL_TOKEN_SECRET;
+  // A dedicated secret is preferred, but deployments that only configured auth
+  // (or just the database) must still be able to mint and verify portal links.
+  const secret =
+    process.env.PORTAL_TOKEN_SECRET ||
+    process.env.NEON_AUTH_COOKIE_SECRET ||
+    process.env.DATABASE_URL;
   if (!secret) {
     throw new Error("PORTAL_TOKEN_SECRET is not configured");
   }

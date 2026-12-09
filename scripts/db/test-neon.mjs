@@ -49,7 +49,7 @@ async function main() {
   });
 
   const testKey = `test-verify/ping-${Date.now()}.txt`;
-  const testContent = "Hello from Dormify via Neon Object Storage!";
+  const testContent = "Hello from BONTOB via Neon Object Storage!";
 
   console.log(`- Uploading object: ${testKey}...`);
   await s3.send(

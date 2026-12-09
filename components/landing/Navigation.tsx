@@ -4,66 +4,68 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Building2, Menu, X } from 'lucide-react';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
-import { motion, AnimatePresence, useScroll } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
-import { useModal } from '@/contexts/modal-context';
 import { useLanguage } from '@/contexts/language-context';
 import { marketingCopy } from '@/lib/i18n/marketing';
 import { LanguageToggle } from '@/components/layout/language-toggle';
 
+const LINKS = [
+  { key: 'features', href: '/ecosystem' },
+  { key: 'teams', href: '/institutional' },
+  { key: 'portal', href: '/resident' },
+  { key: 'pricing', href: '/#pricing' },
+] as const;
 
 export const Navigation = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const { scrollYProgress: pageScroll } = useScroll();
-  const { openModal } = useModal();
   const { language } = useLanguage();
   const copy = marketingCopy[language].nav;
 
   return (
     <>
-      <motion.div 
-        className="fixed top-0 left-0 right-0 h-1 bg-primary z-[60] origin-left"
-        style={{ scaleX: pageScroll }}
-      />
+      <nav className="fixed inset-x-0 top-0 z-50 border-b border-border bg-background/95 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-6">
+          <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="BONTOB home">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <Building2 className="size-4" aria-hidden />
+            </span>
+            <span className="text-base font-semibold tracking-tight text-foreground">BONTOB</span>
+          </Link>
 
-      <nav className="fixed w-full top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/40">
-        <div className="max-w-7xl mx-auto px-6 h-16 grid grid-cols-3 items-center">
-          <div className="flex justify-start">
-            <Link href="/" className="flex items-center gap-2 group">
-              <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center text-primary-foreground shadow-sm group-hover:scale-105 transition-transform">
-                <Building2 className="w-4 h-4" />
-              </div>
-              <span className="font-bold text-lg tracking-tight">Dormify</span>
-            </Link>
-          </div>
-          
-          <div className="hidden md:flex justify-center items-center gap-8 text-[12px] font-bold text-muted-foreground uppercase tracking-[0.2em]">
-            <Link href="/ecosystem" className="hover:text-primary transition-colors">{copy.ecosystem}</Link>
-            <Link href="/institutional" className="hover:text-primary transition-colors">{copy.institutional}</Link>
-            <Link href="/resident" className="hover:text-primary transition-colors">{copy.resident}</Link>
-            <Link href="/#pricing" className="hover:text-primary transition-colors">{copy.pricing}</Link>
+          <div className="hidden items-center gap-7 md:flex">
+            {LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                {copy[link.key]}
+              </Link>
+            ))}
           </div>
 
-          <div className="flex items-center justify-end gap-4">
-            <ThemeToggle />
+          <div className="flex items-center gap-2 sm:gap-3">
             <LanguageToggle variant="compact" />
-            <Link href="/login" className="text-sm font-medium text-muted-foreground hover:text-primary hidden sm:block">{copy.login}</Link>
-            <Button 
-              size="sm" 
-              className="rounded-full px-5 font-semibold"
-              asChild
+            <ThemeToggle />
+            <Link
+              href="/login"
+              className="hidden text-sm font-medium text-muted-foreground transition-colors hover:text-foreground sm:inline"
             >
+              {copy.login}
+            </Link>
+            <Button size="sm" className="h-9 rounded-lg px-4 text-sm font-semibold" asChild>
               <Link href="/signup">{copy.get_started}</Link>
             </Button>
             <Button
               variant="ghost"
               size="icon"
-              className="md:hidden"
+              className="size-9 rounded-lg text-muted-foreground md:hidden"
               aria-label={isMobileMenuOpen ? copy.close_menu : copy.open_menu}
               aria-expanded={isMobileMenuOpen}
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             >
-              {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              {isMobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
             </Button>
           </div>
         </div>
@@ -71,24 +73,31 @@ export const Navigation = () => {
 
       <AnimatePresence>
         {isMobileMenuOpen && (
-          <motion.div 
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className="fixed inset-0 z-40 bg-background pt-44 px-6 md:hidden"
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }}
+            className="fixed inset-x-0 top-16 z-40 border-b border-border bg-background px-6 py-4 md:hidden"
           >
-            <div className="flex flex-col gap-6 text-md font-sans font-bold text-center">
-              <Link href="/ecosystem" onClick={() => setIsMobileMenuOpen(false)}>{copy.ecosystem}</Link>
-              <Link href="/institutional" onClick={() => setIsMobileMenuOpen(false)}>{copy.institutional}</Link>
-              <Link href="/resident" onClick={() => setIsMobileMenuOpen(false)}>{copy.resident}</Link>
-              <Link href="/#pricing" onClick={() => setIsMobileMenuOpen(false)}>{copy.pricing}</Link>
-              <Link href="/login" onClick={() => setIsMobileMenuOpen(false)}>{copy.login}</Link>
-              <Button 
-                className="w-full rounded-full h-12"
-                asChild
+            <div className="flex flex-col gap-1">
+              {LINKS.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="rounded-lg px-3 py-3 text-sm font-medium text-foreground hover:bg-muted"
+                >
+                  {copy[link.key]}
+                </Link>
+              ))}
+              <Link
+                href="/login"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="rounded-lg px-3 py-3 text-sm font-medium text-foreground hover:bg-muted"
               >
-                <Link href="/signup" onClick={() => setIsMobileMenuOpen(false)}>{copy.get_started}</Link>
-              </Button>
+                {copy.login}
+              </Link>
             </div>
           </motion.div>
         )}

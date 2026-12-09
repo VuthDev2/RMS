@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { currentBillingMonth, isBillingMonth, shiftBillingMonth } from "@/lib/billing";
+import { billingDueDate, invoiceNumberFor, lateFeeEligibleFrom } from "@/lib/billing/invoice";
+import { effectiveInvoiceStatus } from "@/lib/billing/invoice-status";
 
 describe("billing month helpers", () => {
   it("formats and validates billing months", () => {
@@ -11,5 +13,70 @@ describe("billing month helpers", () => {
   it("shifts across year boundaries", () => {
     expect(shiftBillingMonth("2026-01", -1)).toBe("2025-12");
     expect(shiftBillingMonth("2026-12", 1)).toBe("2027-01");
+  });
+});
+
+describe("invoice identity", () => {
+  it("derives one number per room and month from ids, not room labels", () => {
+    const a = invoiceNumberFor("11111111-aaaa", "22222222-bbbb", "2026-11");
+    expect(a).toBe("INV-202611-11111111-22222222");
+    // Two rooms whose labels both reduce to "1" still get distinct numbers.
+    expect(invoiceNumberFor("11111111-aaaa", "33333333-cccc", "2026-11")).not.toBe(a);
+  });
+
+  it("puts the due date on the property's billing day", () => {
+    expect(billingDueDate("2026-11", 1)).toBe("2026-11-01");
+    expect(billingDueDate("2026-11", 5)).toBe("2026-11-05");
+    expect(billingDueDate("2026-11", 31)).toBe("2026-11-28");
+    expect(billingDueDate("2026-11", null)).toBe("2026-11-01");
+  });
+
+  it("adds the grace period to the due date", () => {
+    expect(lateFeeEligibleFrom("2026-11-01", 0)).toBe("2026-11-01");
+    expect(lateFeeEligibleFrom("2026-11-01", 5)).toBe("2026-11-06");
+    expect(lateFeeEligibleFrom("2026-11-28", 5)).toBe("2026-12-03");
+  });
+});
+
+describe("effective invoice status", () => {
+  it("uses the due date, not the month rollover", () => {
+    // Same billing month, but the due date has passed: this is overdue.
+    expect(
+      effectiveInvoiceStatus({
+        status: "pending",
+        monthYear: "2026-11",
+        balanceUsd: 50,
+        dueDate: "2026-11-01",
+        today: "2026-11-20",
+      })
+    ).toBe("overdue");
+
+    expect(
+      effectiveInvoiceStatus({
+        status: "pending",
+        monthYear: "2026-11",
+        balanceUsd: 50,
+        dueDate: "2026-11-25",
+        today: "2026-11-20",
+      })
+    ).toBe("unpaid");
+  });
+
+  it("keeps a part-paid invoice partial even when overdue", () => {
+    expect(
+      effectiveInvoiceStatus({
+        status: "partial",
+        monthYear: "2026-11",
+        balanceUsd: 10,
+        dueDate: "2026-11-01",
+        today: "2026-12-20",
+      })
+    ).toBe("partial");
+  });
+
+  it("falls back to the month when no due date exists", () => {
+    expect(
+      effectiveInvoiceStatus({ status: "pending", monthYear: "2026-10", currentMonth: "2026-11" })
+    ).toBe("overdue");
   });
 });

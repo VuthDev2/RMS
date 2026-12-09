@@ -1,4 +1,5 @@
 import { sql } from '@/lib/neon/db';
+import { shiftBillingMonth } from '@/lib/billing';
 
 /**
  * Dashboard summary payload.
@@ -53,6 +54,18 @@ export interface DashboardSummary {
     garbageCostKhr: number;
     garbageCostUsd: number;
   };
+  /**
+   * Invoiced and collected totals per billing month, oldest first, for the
+   * six months ending in `month`. Months with no invoices are present with
+   * zeros so a trend chart has a continuous axis.
+   */
+  monthlyHistory: {
+    month: string;
+    billedUsd: number;
+    collectedUsd: number;
+    invoiceCount: number;
+    paidInvoicesCount: number;
+  }[];
   maintenance: {
     pendingCount: number;
     inProgressCount: number;
@@ -78,6 +91,7 @@ interface SummaryProperty {
 interface GetDashboardSummaryOptions {
   property: SummaryProperty;
   landlordId: string;
+  isOwner: boolean;
   /** `YYYY-MM` billing month. */
   month: string;
 }
@@ -85,6 +99,7 @@ interface GetDashboardSummaryOptions {
 export async function getDashboardSummary({
   property,
   landlordId,
+  isOwner,
   month,
 }: GetDashboardSummaryOptions): Promise<DashboardSummary> {
   const propertyId = property.id;
@@ -93,7 +108,7 @@ export async function getDashboardSummary({
 
   // The four reads are independent, so run them together: one round trip of
   // latency instead of four.
-  const [rooms, invoices, expenses, maintenance] = await Promise.all([
+  const [rooms, invoices, expenses, maintenance, history] = await Promise.all([
     // 1. Rooms & occupancy
     sql`
       SELECT
@@ -108,7 +123,8 @@ export async function getDashboardSummary({
         t.phone as tenant_phone
       FROM rooms r
       LEFT JOIN tenants t ON t.room_id = r.id AND LOWER(t.status) = 'active'
-      WHERE r.property_id = ${propertyId} OR r.landlord_id = ${landlordId}
+      WHERE r.property_id = ${propertyId}
+        OR (${isOwner} AND r.landlord_id = ${landlordId})
       ORDER BY r.floor ASC, r.room_number ASC;
     `,
 
@@ -119,8 +135,10 @@ export async function getDashboardSummary({
         inv.invoice_number,
         inv.room_id,
         r.room_number,
-        COALESCE(t.full_name, 'Guest') as tenant_name,
-        t.phone as tenant_phone,
+        -- The tenant snapshot on the invoice wins: a past bill keeps the name it
+        -- was issued to even after that tenant moves out.
+        COALESCE(inv.tenant_name, t.full_name, 'Guest') as tenant_name,
+        COALESCE(inv.tenant_phone, t.phone) as tenant_phone,
         inv.room_rent_usd,
         inv.electric_cost_khr,
         inv.water_cost_khr,
@@ -135,13 +153,16 @@ export async function getDashboardSummary({
         COALESCE(inv.payment_method, 'Pending') as payment_method,
         inv.paid_at,
         inv.created_at,
+        to_char(COALESCE(inv.due_date, (inv.month_year || '-01')::date), 'YYYY-MM-DD') as due_date,
+        GREATEST(0, CURRENT_DATE - COALESCE(inv.due_date, (inv.month_year || '-01')::date))::int as days_past_due,
         COALESCE(m.electric_new - m.electric_old, 0) as electric_kwh,
         COALESCE(m.water_new - m.water_old, 0) as water_m3
       FROM invoices inv
       JOIN rooms r ON r.id = inv.room_id
       LEFT JOIN tenants t ON t.room_id = r.id AND LOWER(t.status) = 'active'
       LEFT JOIN meter_readings m ON m.room_id = r.id AND m.month_year = inv.month_year
-      WHERE (inv.property_id = ${propertyId} OR inv.landlord_id = ${landlordId})
+      WHERE (inv.property_id = ${propertyId}
+        OR (${isOwner} AND inv.landlord_id = ${landlordId}))
         AND inv.month_year = ${month}
       ORDER BY r.room_number ASC;
     `,
@@ -181,15 +202,36 @@ export async function getDashboardSummary({
       WHERE m.property_id = ${propertyId}
       ORDER BY m.reported_at DESC;
     `,
+
+    // 5. Six-month invoiced vs collected history
+    sql`
+      SELECT
+        inv.month_year,
+        COALESCE(SUM(inv.total_usd), 0) AS billed_usd,
+        COALESCE(SUM(
+          COALESCE(inv.paid_amount_usd, CASE WHEN inv.status = 'paid' THEN inv.total_usd ELSE 0 END)
+        ), 0) AS collected_usd,
+        COUNT(*)::int AS invoice_count,
+        (COUNT(*) FILTER (WHERE inv.status = 'paid'))::int AS paid_count
+      FROM invoices inv
+      WHERE (inv.property_id = ${propertyId}
+        OR (${isOwner} AND inv.landlord_id = ${landlordId}))
+        AND inv.month_year >= ${shiftBillingMonth(month, -5)}
+        AND inv.month_year <= ${month}
+      GROUP BY inv.month_year
+      ORDER BY inv.month_year ASC;
+    `,
   ]);
 
   // --- Occupancy ---
   const totalRooms = rooms.length;
-  const occupiedRooms = rooms.filter((r) => r.status === 'occupied').length;
+  // Occupancy comes from an active tenant, not the stored status column: the
+  // status can lag behind a tenant being deactivated or moved between rooms.
+  const occupiedRooms = rooms.filter((r) => !!r.tenant_id).length;
   const vacantRooms = totalRooms - occupiedRooms;
   const occupancyRate = totalRooms > 0 ? Math.round((occupiedRooms / totalRooms) * 100) : 0;
   const expectedMonthlyRentUsd = rooms
-    .filter((r) => r.status === 'occupied')
+    .filter((r) => !!r.tenant_id)
     .reduce((sum, r) => sum + parseFloat(r.price_usd || 0), 0);
 
   // --- Financials ---
@@ -223,6 +265,20 @@ export async function getDashboardSummary({
   // --- Maintenance ---
   const pendingMaintenanceCount = maintenance.filter((m) => m.status === 'pending').length;
   const inProgressMaintenanceCount = maintenance.filter((m) => m.status === 'in_progress').length;
+
+  // --- Billing history (six months ending in `month`) ---
+  const monthlyHistory = Array.from({ length: 6 }, (_, index) => shiftBillingMonth(month, index - 5)).map(
+    (billingMonth) => {
+      const row = history.find((entry) => entry.month_year === billingMonth);
+      return {
+        month: billingMonth,
+        billedUsd: Math.round(parseFloat(row?.billed_usd || 0) * 100) / 100,
+        collectedUsd: Math.round(parseFloat(row?.collected_usd || 0) * 100) / 100,
+        invoiceCount: Number(row?.invoice_count || 0),
+        paidInvoicesCount: Number(row?.paid_count || 0),
+      };
+    }
+  );
 
   // --- Recent activity (recent paid invoices + recent expenses) ---
   const recentPaidInvoices = invoices
@@ -299,6 +355,7 @@ export async function getDashboardSummary({
       garbageCostKhr: Math.round(totalGarbageCostKhr),
       garbageCostUsd: totalGarbageCostUsd,
     },
+    monthlyHistory,
     maintenance: {
       pendingCount: pendingMaintenanceCount,
       inProgressCount: inProgressMaintenanceCount,

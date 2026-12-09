@@ -247,7 +247,7 @@ export interface Translations {
 export const translations: Record<Language, Translations> = {
   kh: {
     // Brand & Common
-    brand: 'Dormify',
+    brand: 'BONTOB',
     brand_tagline: 'គ្រប់គ្រងផ្ទះជួល',
     search_placeholder: 'ស្វែងរកបន្ទប់, អ្នកជួល...',
     save: 'រក្សាទុក',
@@ -490,7 +490,7 @@ export const translations: Record<Language, Translations> = {
   },
   en: {
     // Brand & Common
-    brand: 'Dormify',
+    brand: 'BONTOB',
     brand_tagline: 'Rental Property Management',
     search_placeholder: 'Search rooms, tenants...',
     save: 'Save',

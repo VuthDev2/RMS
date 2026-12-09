@@ -37,7 +37,8 @@ export async function GET(req: Request) {
       FROM rooms r
       LEFT JOIN tenants t ON t.room_id = r.id AND LOWER(t.status) = 'active'
       LEFT JOIN meter_readings m ON m.room_id = r.id AND m.month_year = ${month}
-      WHERE r.property_id = ${property.id} OR r.landlord_id = ${landlordId}
+      WHERE r.property_id = ${property.id}
+        OR (${landlord.modules === null} AND r.landlord_id = ${landlordId})
       ORDER BY r.room_number ASC;
     `;
 
@@ -45,7 +46,9 @@ export async function GET(req: Request) {
     const invoices = await sql`
       SELECT id, room_id, invoice_number, total_khr, total_usd, status, payment_method
       FROM invoices
-      WHERE month_year = ${month} AND (property_id = ${property.id} OR landlord_id = ${landlordId});
+      WHERE month_year = ${month}
+        AND (property_id = ${property.id}
+          OR (${landlord.modules === null} AND landlord_id = ${landlordId}));
     `;
 
     const invoiceMap = new Map();
@@ -149,7 +152,8 @@ export async function POST(req: Request) {
       const ownedRooms = await sql`
         SELECT id FROM rooms
         WHERE id = ANY(${roomIds}::uuid[])
-          AND (property_id = ${landlord.property.id} OR landlord_id = ${landlord.landlordId});
+          AND (property_id = ${landlord.property.id}
+            OR (${landlord.modules === null} AND landlord_id = ${landlord.landlordId}));
       `;
       const ownedIds = new Set(ownedRooms.map((row) => row.id));
       if (ownedIds.size !== roomIds.length) {

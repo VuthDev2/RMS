@@ -1,5 +1,5 @@
 {
-  "name": "my-project",
+  "name": "bontob",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -13,10 +13,13 @@
     "migrate:maintenance": "node scripts/migrations/migrate-neon.mjs migrations/001_add_maintenance_fields.sql",
     "migrate:payments": "node scripts/migrations/migrate-neon.mjs migrations/002_payment_alert_idempotency.sql",
     "migrate:technicians": "node scripts/migrations/migrate-neon.mjs migrations/003_technicians.sql",
+    "migrate:ledger": "node scripts/migrations/migrate-neon.mjs migrations/004_payments_ledger.sql",
+    "migrate:tenancies": "node scripts/migrations/migrate-neon.mjs migrations/005_tenancies_deposits.sql",
+    "migrate:reminders": "node scripts/migrations/migrate-neon.mjs migrations/006_reminder_log.sql",
     "db:inspect": "node scripts/db/inspect-db.mjs",
     "db:seed": "node scripts/db/seed-sokha.mjs",
     "db:check": "node scripts/db/test-neon.mjs",
-    "migrate": "npm run migrate:maintenance && npm run migrate:payments && npm run migrate:technicians"
+    "migrate": "npm run migrate:maintenance && npm run migrate:payments && npm run migrate:technicians && npm run migrate:ledger && npm run migrate:tenancies && npm run migrate:reminders"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1168.0",

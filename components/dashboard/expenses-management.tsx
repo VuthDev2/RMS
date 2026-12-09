@@ -4,12 +4,14 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { currentBillingMonth, recentBillingMonths } from '@/lib/billing';
 import { Receipt, Plus, DollarSign, TrendingDown, TrendingUp, Zap, Droplets, Wrench, Trash2, Calendar, Building2, Search, Filter, CheckCircle2, FileText, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { printReport } from '@/lib/billing/print-report';
 import { useLanguage } from '@/contexts/language-context';
+import { useConfirm } from '@/contexts/confirm-context';
 import { LoadingStatus } from '@/components/system/loading-status';
 import {
   Dialog,
@@ -47,6 +49,7 @@ interface ExpenseSummary {
 
 export function ExpensesManagement() {
   const { t, language } = useLanguage();
+  const confirm = useConfirm();
   const isKh = language === 'kh';
 
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
@@ -106,12 +109,22 @@ export function ExpensesManagement() {
     const confirmMsg = isKh
       ? `តើអ្នកពិតជាចង់លុបការចំណាយ "${desc}" មែនទេ?`
       : `Are you sure you want to delete expense "${desc}"?`;
-    if (!confirm(confirmMsg)) return;
+    const ok = await confirm({
+      title: isKh ? 'លុបការចំណាយ?' : 'Delete this expense?',
+      message: confirmMsg,
+      confirmLabel: isKh ? 'លុប' : 'Delete',
+      destructive: true,
+    });
+    if (!ok) return;
 
     try {
       const res = await fetch(`/api/expenses/${id}`, { method: 'DELETE' });
       if (res.ok) {
         fetchExpenses();
+        toast.success(isKh ? 'បានលុបការចំណាយ' : 'Expense deleted');
+      } else {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || (isKh ? 'មិនអាចលុបការចំណាយបានទេ' : 'Could not delete the expense'));
       }
     } catch (err) {
       console.error(err);
@@ -143,6 +156,10 @@ export function ExpensesManagement() {
         setFormAmountUsd('');
         setFormRoomId('');
         fetchExpenses();
+        toast.success(isKh ? 'បានកត់ត្រាការចំណាយ' : 'Expense recorded');
+      } else {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || (isKh ? 'មិនអាចកត់ត្រាការចំណាយបានទេ' : 'Could not record the expense'));
       }
     } catch (err) {
       console.error(err);
@@ -232,7 +249,7 @@ export function ExpensesManagement() {
       ],
       note: `${filteredExpenses.length} item(s) · ${month}`,
     });
-    if (!opened) alert('Allow pop-ups to print or save this report as PDF.');
+    if (!opened) toast.warning('Allow pop-ups to print or save this report as PDF.');
   };
 
   return (
@@ -243,7 +260,7 @@ export function ExpensesManagement() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-border/40">
         <div>
           <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
               {t.expenses_title}
             </h1>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
@@ -264,7 +281,7 @@ export function ExpensesManagement() {
             <select
               value={month}
               onChange={e => setMonth(e.target.value)}
-              className="bg-transparent font-mono text-foreground focus:outline-none cursor-pointer"
+              className="bg-transparent font-mono text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md cursor-pointer"
             >
               {recentBillingMonths(6).map((billingMonth) => (
                 <option key={billingMonth} value={billingMonth}>{billingMonth}</option>
@@ -298,7 +315,7 @@ export function ExpensesManagement() {
             <span>{t.expenses_kpi_total}</span>
             <TrendingDown className="size-3.5 text-rose-500" />
           </div>
-          <div className="text-2xl font-bold tracking-tight text-foreground font-mono">
+          <div className="text-xl font-semibold tracking-tight text-foreground font-mono">
             ${summary?.totalUsd.toFixed(2) || '0.00'}
           </div>
           <div className="text-xs font-mono text-muted-foreground">
@@ -329,7 +346,7 @@ export function ExpensesManagement() {
             <span>{t.expenses_kpi_master_bills}</span>
             <Zap className="size-3.5 text-amber-500" />
           </div>
-          <div className="text-2xl font-bold tracking-tight text-foreground font-mono">
+          <div className="text-xl font-semibold tracking-tight text-foreground font-mono">
             ${(((summary?.categoryTotals?.['edc_master']?.usd || 0) + (summary?.categoryTotals?.['ppwsa_master']?.usd || 0))).toFixed(2)}
           </div>
           <div className="text-xs text-muted-foreground">
@@ -343,7 +360,7 @@ export function ExpensesManagement() {
             <span>{t.expenses_kpi_repairs}</span>
             <Wrench className="size-3.5 text-orange-500" />
           </div>
-          <div className="text-2xl font-bold tracking-tight text-foreground font-mono">
+          <div className="text-xl font-semibold tracking-tight text-foreground font-mono">
             ${(((summary?.categoryTotals?.['maintenance']?.usd || 0) + (summary?.categoryTotals?.['cleaning']?.usd || 0))).toFixed(2)}
           </div>
           <div className="text-xs text-muted-foreground">
@@ -428,7 +445,7 @@ export function ExpensesManagement() {
                         {dateStr}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <Badge className={cn("text-[10px] font-semibold border px-2 py-0.5 rounded-lg gap-1", meta.badgeClass)}>
+                        <Badge className={cn("text-xs font-semibold border px-2 py-0.5 rounded-lg gap-1", meta.badgeClass)}>
                           <Icon className="size-3" />
                           {meta.label}
                         </Badge>
@@ -436,17 +453,17 @@ export function ExpensesManagement() {
                       <td className="py-3 px-4 font-medium text-foreground">
                         <div>{exp.description}</div>
                         {exp.room_number ? (
-                          <span className="text-[10px] text-muted-foreground">
+                          <span className="text-xs text-muted-foreground">
                             {isKh ? `បន្ទប់ ${exp.room_number}` : `Room ${exp.room_number}`}
                           </span>
                         ) : (
-                          <span className="text-[10px] text-muted-foreground">
+                          <span className="text-xs text-muted-foreground">
                             {isKh ? 'អគារទាំងមូល' : 'Entire Property'}
                           </span>
                         )}
                       </td>
                       <td className="py-3 px-4 text-center whitespace-nowrap">
-                        <Badge variant="outline" className="text-[10px] uppercase font-mono font-bold">
+                        <Badge variant="outline" className="text-micro uppercase font-mono font-bold">
                           {exp.payment_method === 'aba' ? 'ABA KHQR' : exp.payment_method === 'cash' ? (isKh ? 'សាច់ប្រាក់' : 'Cash') : 'Bank'}
                         </Badge>
                       </td>
@@ -454,7 +471,7 @@ export function ExpensesManagement() {
                         <div className="font-bold text-foreground text-sm">
                           ${parseFloat(exp.amount_usd).toFixed(2)}
                         </div>
-                        <div className="text-[10px] text-muted-foreground">
+                        <div className="text-xs text-muted-foreground">
                           {parseInt(exp.amount_khr, 10).toLocaleString()} ៛
                         </div>
                       </td>
@@ -504,7 +521,7 @@ export function ExpensesManagement() {
                   <select
                     value={formCategory}
                     onChange={e => setFormCategory(e.target.value)}
-                    className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none"
+                    className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring"
                   >
                     <option value="edc_master">{isKh ? 'ថ្លៃភ្លើងមេ EDC' : 'EDC Electricity Master'}</option>
                     <option value="ppwsa_master">{isKh ? 'ថ្លៃទឹកមេ PPWSA' : 'PPWSA Water Master'}</option>
@@ -521,7 +538,7 @@ export function ExpensesManagement() {
                   <select
                     value={formRoomId}
                     onChange={e => setFormRoomId(e.target.value)}
-                    className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none"
+                    className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring"
                   >
                     <option value="">{isKh ? 'អគារទាំងមូល' : 'Entire Property'}</option>
                     {rooms.map(r => (
@@ -557,7 +574,7 @@ export function ExpensesManagement() {
                     className="h-9 text-xs rounded-xl font-mono"
                   />
                   {formAmountUsd && (
-                    <div className="text-[10px] text-muted-foreground font-mono">
+                    <div className="text-xs text-muted-foreground font-mono">
                       ≈ {(parseFloat(formAmountUsd || '0') * exchangeRate).toLocaleString()} ៛ (អត្រា {exchangeRate.toLocaleString('en-US')})
                     </div>
                   )}
@@ -579,7 +596,7 @@ export function ExpensesManagement() {
                 <select
                   value={formPaymentMethod}
                   onChange={e => setFormPaymentMethod(e.target.value)}
-                  className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none"
+                  className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring"
                 >
                   <option value="aba">{isKh ? 'ABA Bank / KHQR' : 'ABA Bank / KHQR'}</option>
                   <option value="cash">{isKh ? 'សាច់ប្រាក់សុទ្ធ' : 'Cash'}</option>

@@ -24,6 +24,7 @@ export async function PATCH(
       FROM payment_alerts a
       JOIN properties p ON p.id = a.property_id
       WHERE a.id = ${alertId} AND p.landlord_id = ${landlord.landlordId}
+        AND (${landlord.modules === null} OR p.id = ${landlord.property.id})
       LIMIT 1;
     `;
     const alert = alerts[0] as any;

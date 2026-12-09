@@ -29,7 +29,7 @@ const kh = {
   login: {
     title: 'សូមស្វាគមន៍ត្រឡប់មកវិញ',
     subtitle: 'ចូលគណនីម្ចាស់ផ្ទះរបស់អ្នកដើម្បីបន្ត។',
-    new_prompt: 'ថ្មីនៅ Dormify?',
+    new_prompt: 'ថ្មីនៅ BONTOB?',
     new_link: 'បង្កើតគណនីម្ចាស់ផ្ទះ',
     forgot: 'ភ្លេចពាក្យសម្ងាត់?',
     submit: 'ចូល',
@@ -94,8 +94,12 @@ const kh = {
     headline: 'បន្ទប់ អ្នកជួល និងវិក្កយបត្រទាំងអស់នៅកន្លែងតែមួយ។',
     description:
       'បង្កើតសម្រាប់ម្ចាស់ផ្ទះជួលក្នុងប្រទេសកម្ពុជា៖ កត់ត្រាកុងទ័រភ្លើង-ទឹក ប្រមូលថ្លៃជួលដោយ ABA KHQR និងផ្ញើបង្កាន់ដៃតាម Telegram ដោយគ្មានសៀវភៅកត់ត្រា។',
-    role: 'ម្ចាស់អចលនទ្រព្យ, ភ្នំពេញ',
-    aria: 'អំពី Dormify',
+    points: [
+      'កត់ត្រាកុងទ័រភ្លើង និងទឹក',
+      'ចេញវិក្កយបត្រជាដុល្លារ និងរៀល',
+      'តាមដានអ្នកជួល និងការជួសជុល',
+    ],
+    aria: 'អំពី BONTOB',
   },
 };
 
@@ -123,7 +127,7 @@ const en: typeof kh = {
   login: {
     title: 'Welcome back',
     subtitle: 'Sign in to your landlord account to continue.',
-    new_prompt: 'New to Dormify?',
+    new_prompt: 'New to BONTOB?',
     new_link: 'Create landlord account',
     forgot: 'Forgot password?',
     submit: 'Sign in',
@@ -188,8 +192,12 @@ const en: typeof kh = {
     headline: 'All your rooms, tenants, and bills in one place.',
     description:
       'Built for landlords in Cambodia: track electricity and water meters, collect rent with ABA KHQR, and send receipts via Telegram without paper notebooks.',
-    role: 'Property Owner, Phnom Penh',
-    aria: 'About Dormify',
+    points: [
+      'Record electricity and water readings',
+      'Issue invoices in USD and riel',
+      'Track tenants and repair requests',
+    ],
+    aria: 'About BONTOB',
   },
 };
 

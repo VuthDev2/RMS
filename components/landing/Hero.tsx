@@ -11,7 +11,6 @@ import { useModal } from '@/contexts/modal-context';
 import { useLanguage } from '@/contexts/language-context';
 import { marketingCopy } from '@/lib/i18n/marketing';
 
-
 export const Hero = () => {
   const { openModal } = useModal();
   const { language } = useLanguage();
@@ -22,7 +21,7 @@ export const Hero = () => {
   const [isPaused, setIsPaused] = useState(false);
   const [progress, setProgress] = useState(0);
   const [isMuted, setIsMuted] = useState(true);
-  
+
   const { scrollYProgress: heroScroll } = useScroll({
     target: containerRef,
     offset: ["start start", "end start"]
@@ -31,7 +30,7 @@ export const Hero = () => {
   const heroOpacity = useTransform(heroScroll, [0, 0.6], [1, 0]);
   const heroScale = useTransform(heroScroll, [0, 0.6], [1, 0.85]);
   const heroTextY = useTransform(heroScroll, [0, 0.6], [0, -100]);
-  
+
   useEffect(() => {
     if (isPlayingDemo && videoRef.current) {
       videoRef.current.playbackRate = 0.75;
@@ -85,26 +84,25 @@ export const Hero = () => {
 
   return (
     <section ref={containerRef} className="relative h-screen flex items-center justify-center overflow-hidden bg-black">
-      {/* Instant Video Demo Overlay (Pure Video, No Controls) */}
       <AnimatePresence>
         {isPlayingDemo && (
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/95 backdrop-blur-2xl"
             onClick={() => setIsPlayingDemo(false)}
           >
-            <motion.div 
+            <motion.div
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
               className="relative w-full max-w-5xl aspect-video rounded-[3rem] overflow-hidden shadow-[0_0_100px_rgba(0,0,0,0.8)] border border-white/5 bg-black"
               onClick={(e) => e.stopPropagation()}
             >
-              <video 
+              <video
                 ref={videoRef}
-                autoPlay 
+                autoPlay
                 muted={isMuted}
                 playsInline
                 loop
@@ -113,9 +111,8 @@ export const Hero = () => {
               >
                 <source src="/dorm-demo.mp4" type="video/mp4" />
               </video>
-              
-              {/* Minimal Close Hint on Hover */}
-              <div 
+
+              <div
                 className="absolute top-8 right-8 opacity-0 hover:opacity-100 transition-opacity cursor-pointer"
                 onClick={() => setIsPlayingDemo(false)}
               >
@@ -128,67 +125,69 @@ export const Hero = () => {
         )}
       </AnimatePresence>
 
-      <motion.div 
+      <motion.div
         style={{ scale: heroScale, opacity: isPlayingDemo ? 0 : heroOpacity }}
         className="absolute inset-0 z-0"
       >
-        <img 
-          src="/hero-bg.jpg" 
-          alt={copy.hero.image_alt}
+        <img
+          src="/hero-bg.jpg"
+          alt={copy.hero.title}
           className="w-full h-full object-cover blur-[3px]"
         />
         <div className="absolute inset-0 bg-black/50 dark:bg-black/70 backdrop-blur-[2px]" />
       </motion.div>
 
       <DriftingElement className="absolute top-1/4 left-[10%] z-10 hidden lg:block">
-         <div className="w-16 h-16 rounded-2xl bg-white/5 backdrop-blur-xl border border-white/10 flex items-center justify-center text-white/20">
-            <Home className="w-8 h-8" />
-         </div>
-      </DriftingElement>
-      
-      <DriftingElement className="absolute bottom-1/4 right-[10%] z-10 hidden lg:block" delay={2}>
-         <div className="w-20 h-20 rounded-[2rem] bg-primary/10 backdrop-blur-xl border border-primary/20 flex items-center justify-center text-primary/30">
-            <Zap className="w-10 h-10" />
-         </div>
+        <div className="w-16 h-16 rounded-2xl bg-white/5 backdrop-blur-xl border border-white/10 flex items-center justify-center text-white/20">
+          <Home className="w-8 h-8" />
+        </div>
       </DriftingElement>
 
-      <motion.div 
+      <DriftingElement className="absolute bottom-1/4 right-[10%] z-10 hidden lg:block" delay={2}>
+        <div className="w-20 h-20 rounded-[2rem] bg-primary/10 backdrop-blur-xl border border-primary/20 flex items-center justify-center text-primary/30">
+          <Zap className="w-10 h-10" />
+        </div>
+      </DriftingElement>
+
+      <motion.div
         style={{ opacity: isPlayingDemo ? 0 : heroOpacity, y: heroTextY, scale: heroScale }}
         className="relative z-10 max-w-5xl mx-auto px-6 text-center"
       >
-        <div className="space-y-8">
-          <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold tracking-tight text-white leading-[1.1]">
-            {copy.hero.title_a} <br />
-            <span className="text-primary italic">
-              <TypingHeadline text={copy.hero.typed} />
+        <div className="space-y-6">
+          <p className="text-xs font-semibold uppercase tracking-wider text-white/60">
+            {copy.hero.eyebrow}
+          </p>
+
+          <h1 className="text-4xl font-semibold tracking-tight text-white leading-[1.12] sm:text-5xl lg:text-6xl">
+            {copy.hero.title} <br />
+            <span className="text-primary">
+              <TypingHeadline text={copy.hero.title_accent} />
             </span>
           </h1>
-          
-          <p className="text-lg md:text-xl text-white/80 leading-relaxed max-w-2xl mx-auto font-medium text-balance">
+
+          <p className="mx-auto max-w-xl text-balance text-base leading-relaxed text-white/75 sm:text-lg">
             {copy.hero.subtitle}
           </p>
-          
-          <div className="flex flex-col sm:flex-row gap-5 justify-center pt-8">
-            <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-              <Button 
-                size="lg" 
-                className="h-16 px-10 rounded-full bg-primary text-primary-foreground text-base font-bold shadow-2xl shadow-primary/40"
+
+          <div className="flex flex-col justify-center gap-3 pt-2 sm:flex-row">
+            <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
+              <Button
+                className="h-11 rounded-lg bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25"
                 asChild
               >
                 <Link href="/signup">
-                  {copy.hero.cta_start} <ArrowRight className="ml-2 w-5 h-5" />
+                  {copy.hero.cta_start} <ArrowRight className="ml-2 size-4" />
                 </Link>
               </Button>
             </motion.div>
-            
-            <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-              <Button 
+
+            <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
+              <Button
                 onClick={() => setIsPlayingDemo(true)}
-                size="lg" 
-                variant="outline" 
-                className="h-16 px-10 rounded-full border-white/20 text-white bg-white/5 backdrop-blur-md hover:bg-white/10 text-base font-bold transition-all shadow-xl"
+                variant="outline"
+                className="h-11 rounded-lg border-white/25 bg-white/10 px-6 text-sm font-semibold text-white backdrop-blur-md transition-all hover:bg-white/15"
               >
-                <Play className="mr-2 w-5 h-5 fill-primary" /> {copy.hero.cta_demo}
+                <Play className="mr-2 size-4 fill-primary" /> {copy.hero.cta_secondary}
               </Button>
             </motion.div>
           </div>
@@ -196,9 +195,9 @@ export const Hero = () => {
       </motion.div>
 
       <div className="absolute bottom-10 left-1/2 -translate-x-1/2 z-10 animate-bounce">
-         <div className="w-6 h-10 border-2 border-white/20 rounded-full flex justify-center p-1">
-            <div className="w-1 h-2 bg-white/40 rounded-full" />
-         </div>
+        <div className="w-6 h-10 border-2 border-white/20 rounded-full flex justify-center p-1">
+          <div className="w-1 h-2 bg-white/40 rounded-full" />
+        </div>
       </div>
     </section>
   );

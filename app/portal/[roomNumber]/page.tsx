@@ -15,7 +15,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Tenant Portal — Dormify',
+  title: 'Tenant Portal — BONTOB',
   robots: { index: false, follow: false },
 };
 

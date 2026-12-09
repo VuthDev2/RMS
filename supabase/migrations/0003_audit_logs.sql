@@ -1,6 +1,6 @@
 -- =============================================================================
 -- 0003_audit_logs.sql
--- Audit Logging for Dormify
+-- Audit Logging for BONTOB
 -- Tracks all admin actions for compliance and debugging
 -- =============================================================================
 

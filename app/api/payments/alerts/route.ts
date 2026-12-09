@@ -32,6 +32,7 @@ export async function GET(req: Request) {
       LEFT JOIN invoices inv ON inv.id = a.invoice_id
       LEFT JOIN rooms r ON r.id = inv.room_id
       WHERE p.landlord_id = ${landlord.landlordId}
+        AND (${landlord.modules === null} OR p.id = ${landlord.property.id})
         AND (${status || null}::text IS NULL OR a.status = ${status})
       ORDER BY a.received_at DESC
       LIMIT 50;
@@ -42,6 +43,7 @@ export async function GET(req: Request) {
       FROM payment_alerts a
       JOIN properties p ON p.id = a.property_id
       WHERE p.landlord_id = ${landlord.landlordId}
+        AND (${landlord.modules === null} OR p.id = ${landlord.property.id})
       GROUP BY status;
     `;
 
@@ -56,6 +58,7 @@ export async function GET(req: Request) {
       JOIN rooms r ON r.id = inv.room_id
       JOIN properties p ON p.id = COALESCE(inv.property_id, r.property_id)
       WHERE p.landlord_id = ${landlord.landlordId}
+        AND (${landlord.modules === null} OR p.id = ${landlord.property.id})
         AND LOWER(COALESCE(inv.status, 'unpaid')) <> 'paid'
         AND COALESCE(inv.balance_usd, inv.total_usd) > 0
       ORDER BY inv.month_year DESC, r.room_number ASC

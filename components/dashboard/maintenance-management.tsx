@@ -3,11 +3,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Wrench, Plus, AlertTriangle, Clock, CheckCircle2, Trash2, Search, Filter, DollarSign, Phone, User, Zap, Droplets, Key, Flame, Grid3x3, List, MoreHorizontal, Send, Copy, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/contexts/language-context';
+import { useConfirm } from '@/contexts/confirm-context';
 import { LoadingStatus } from '@/components/system/loading-status';
 import {
   Dialog,
@@ -67,6 +69,7 @@ export interface Handyman {
 
 export function MaintenanceManagement() {
   const { t, language } = useLanguage();
+  const confirm = useConfirm();
   const isKh = language === 'kh';
 
   // Navigation: Tickets vs Handymen Directory
@@ -202,7 +205,7 @@ export function MaintenanceManagement() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        alert(err.error || (isKh ? 'មិនអាចរក្សាទុកជាងបានទេ' : 'Could not save the handyman'));
+        toast.error(err.error || (isKh ? 'មិនអាចរក្សាទុកជាងបានទេ' : 'Could not save the handyman'));
         return;
       }
       setIsAddTechOpen(false);
@@ -211,6 +214,7 @@ export function MaintenanceManagement() {
       setNewTechTelegram('');
       setNewTechNotes('');
       fetchTechnicians();
+      toast.success(isKh ? 'បានបន្ថែមជាងថ្មី' : 'Handyman added');
     } catch (err) {
       console.error(err);
     } finally {
@@ -222,10 +226,22 @@ export function MaintenanceManagement() {
     const confirmMsg = isKh
       ? `តើអ្នកពិតជាចង់លុបជាង "${tech.name}" ចេញពីបញ្ជីមែនទេ?`
       : `Remove "${tech.name}" from the handyman directory?`;
-    if (!confirm(confirmMsg)) return;
+    const ok = await confirm({
+      title: isKh ? 'លុបជាងនេះ?' : 'Remove this handyman?',
+      message: confirmMsg,
+      confirmLabel: isKh ? 'លុប' : 'Remove',
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`/api/technicians/${tech.id}`, { method: 'DELETE' });
-      if (res.ok) fetchTechnicians();
+      if (res.ok) {
+        fetchTechnicians();
+        toast.success(isKh ? `បានលុប ${tech.name} ចេញពីបញ្ជី` : `${tech.name} removed`);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || (isKh ? 'មិនអាចលុបជាងបានទេ' : 'Could not remove the handyman'));
+      }
     } catch (err) {
       console.error(err);
     }
@@ -270,6 +286,7 @@ export function MaintenanceManagement() {
       if (res.ok) {
         setAssignModalTicket(null);
         fetchTickets();
+        toast.success(isKh ? 'បានកំណត់ជាង និងចាប់ផ្តើមការងារ' : 'Handyman assigned');
       }
     } catch (err) {
       console.error(err);
@@ -347,6 +364,10 @@ export function MaintenanceManagement() {
       });
       if (res.ok) {
         fetchTickets();
+        toast.success(isKh ? 'បានធ្វើបច្ចុប្បន្នភាពស្ថានភាព' : 'Status updated');
+      } else {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || (isKh ? 'មិនអាចធ្វើបច្ចុប្បន្នភាពបានទេ' : 'Could not update the ticket'));
       }
     } catch (err) {
       console.error(err);
@@ -376,6 +397,7 @@ export function MaintenanceManagement() {
       if (res.ok) {
         setCompleteModalTicket(null);
         fetchTickets();
+        toast.success(isKh ? 'បានបញ្ចប់ការងារជួសជុល' : 'Ticket completed');
       }
     } catch (err) {
       console.error(err);
@@ -388,12 +410,22 @@ export function MaintenanceManagement() {
     const confirmMsg = isKh
       ? `តើអ្នកពិតជាចង់លុបសំណើជួសជុល "${desc}" មែនទេ?`
       : `Are you sure you want to delete maintenance ticket "${desc}"?`;
-    if (!confirm(confirmMsg)) return;
+    const ok = await confirm({
+      title: isKh ? 'លុបសំណើជួសជុល?' : 'Delete this ticket?',
+      message: confirmMsg,
+      confirmLabel: isKh ? 'លុប' : 'Delete',
+      destructive: true,
+    });
+    if (!ok) return;
 
     try {
       const res = await fetch(`/api/maintenance/${id}`, { method: 'DELETE' });
       if (res.ok) {
         fetchTickets();
+        toast.success(isKh ? 'បានលុបសំណើជួសជុល' : 'Ticket deleted');
+      } else {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || (isKh ? 'មិនអាចលុបសំណើបានទេ' : 'Could not delete the ticket'));
       }
     } catch (err) {
       console.error(err);
@@ -403,7 +435,7 @@ export function MaintenanceManagement() {
   const handleCreateRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formRoomId) {
-      alert(isKh ? 'សូមជ្រើសរើសបន្ទប់' : 'Please select a room');
+      toast.warning(isKh ? 'សូមជ្រើសរើសបន្ទប់' : 'Please select a room');
       return;
     }
     setFormSubmitting(true);
@@ -424,6 +456,10 @@ export function MaintenanceManagement() {
         setFormDescription('');
         setFormEstimatedCost('10');
         fetchTickets();
+        toast.success(isKh ? 'បានបង្កើតសំណើជួសជុល' : 'Maintenance request created');
+      } else {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || (isKh ? 'មិនអាចបង្កើតសំណើបានទេ' : 'Could not create the request'));
       }
     } catch (err) {
       console.error(err);
@@ -441,6 +477,7 @@ export function MaintenanceManagement() {
       case 'ac':
         return { label: isKh ? 'ម៉ាស៊ីនត្រជាក់' : 'Air Conditioning', icon: Flame, color: 'text-teal-600 bg-teal-500/10 border-teal-500/20' };
       case 'lock_key':
+      case 'door_lock': // legacy portal value
         return { label: isKh ? 'សោរទ្វារ / បង្អួច' : 'Lock & Key', icon: Key, color: 'text-purple-600 bg-purple-500/10 border-purple-500/20' };
       default:
         return { label: isKh ? 'ជួសជុលទូទៅ' : 'General Maintenance', icon: Wrench, color: 'text-muted-foreground bg-muted border-border/40' };
@@ -496,7 +533,7 @@ export function MaintenanceManagement() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-border/40">
         <div>
           <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
               {t.maintenance_title}
             </h1>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
@@ -524,7 +561,7 @@ export function MaintenanceManagement() {
             >
               <Wrench className="size-3.5" />
               <span>{isKh ? 'សំណើជួសជុល' : 'Maintenance Tickets'}</span>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-muted text-foreground">
+              <span className="text-xs font-mono px-1.5 py-0.5 rounded-full bg-muted text-foreground">
                 {tickets.length}
               </span>
             </button>
@@ -540,7 +577,7 @@ export function MaintenanceManagement() {
             >
               <Users className="size-3.5" />
               <span>{isKh ? 'បញ្ជីក្រុមជាង' : 'Handymen Team'}</span>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-bold">
+              <span className="text-xs font-mono px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-bold">
                 {technicians.length}
               </span>
             </button>
@@ -615,7 +652,7 @@ export function MaintenanceManagement() {
             <span>{isKh ? 'ចំណាយជួសជុលជាក់ស្ដែង' : 'Actual Repair Cost'}</span>
             <DollarSign className="size-3.5 text-foreground" />
           </div>
-          <div className="text-2xl font-bold tracking-tight text-foreground font-mono">
+          <div className="text-xl font-semibold tracking-tight text-foreground font-mono">
             ${summary?.totalCostUsd.toFixed(2) || '0.00'}
           </div>
           <div className="text-xs font-mono text-muted-foreground">
@@ -733,7 +770,7 @@ export function MaintenanceManagement() {
                         {isKh ? `បន្ទប់ ${cleanRoomNum}` : `Room ${cleanRoomNum}`}
                       </h3>
                       {ticket.tenant_name && (
-                        <p className="text-[11px] text-muted-foreground truncate flex items-center gap-1">
+                        <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
                           <User className="size-3 shrink-0 text-primary" /> {ticket.tenant_name}
                         </p>
                       )}
@@ -741,12 +778,12 @@ export function MaintenanceManagement() {
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <Badge className={cn("text-[10px] font-bold uppercase border px-2 py-0.5 rounded-md", prioMeta.badge)}>
+                    <Badge className={cn("text-micro font-bold uppercase border px-2 py-0.5 rounded-md", prioMeta.badge)}>
                       {prioMeta.label}
                     </Badge>
                     <Badge
                       className={cn(
-                        "text-[10px] font-semibold border px-2 py-0.5 rounded-md",
+                        "text-xs font-semibold border px-2 py-0.5 rounded-md",
                         isCompleted
                           ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
                           : isInProgress
@@ -780,7 +817,7 @@ export function MaintenanceManagement() {
                 <div className="p-3.5 space-y-3 flex-1 flex flex-col justify-between text-xs">
                   <div>
                     <div className="flex items-center gap-1.5 mb-2">
-                      <Badge className={cn("text-[10px] font-medium border px-2 py-0.5 rounded-md gap-1", catMeta.color)}>
+                      <Badge className={cn("text-xs font-medium border px-2 py-0.5 rounded-md gap-1", catMeta.color)}>
                         <CatIcon className="size-3" />
                         {catMeta.label}
                       </Badge>
@@ -792,7 +829,7 @@ export function MaintenanceManagement() {
                   </div>
 
                   {/* Cost breakdown */}
-                  <div className="grid grid-cols-2 gap-2 px-3 py-2 rounded-xl bg-muted/30 border border-border/40 text-[11px] h-9 items-center">
+                  <div className="grid grid-cols-2 gap-2 px-3 py-2 rounded-xl bg-muted/30 border border-border/40 text-xs h-9 items-center">
                     <div>
                       <span className="text-muted-foreground">{isKh ? 'ប៉ាន់ស្មាន:' : 'Est:'}</span>{' '}
                       <span className="font-mono font-medium">${parseFloat(String(ticket.estimated_cost || 0)).toFixed(2)}</span>
@@ -821,12 +858,12 @@ export function MaintenanceManagement() {
 
                   {isInProgress && (
                     <div className="flex flex-col gap-1.5 w-full">
-                      <div className="flex items-center justify-between text-[11px] px-2.5 py-1 bg-blue-500/10 rounded-lg text-blue-700 dark:text-blue-300 font-medium">
+                      <div className="flex items-center justify-between text-xs px-2.5 py-1 bg-blue-500/10 rounded-lg text-blue-700 dark:text-blue-300 font-medium">
                         <span className="flex items-center gap-1">
                           <Wrench className="size-3" />
                           <span>{ticket.technician_name || '—'}</span>
                         </span>
-                        <span className="font-mono text-[10px]">{ticket.technician_phone || '—'}</span>
+                        <span className="font-mono text-xs">{ticket.technician_phone || '—'}</span>
                       </div>
                       <Button
                         size="sm"
@@ -846,7 +883,7 @@ export function MaintenanceManagement() {
                         <span>{isKh ? 'បានជួសជុល និងកត់ចំណាយរួច' : 'Resolved & Logged'}</span>
                       </div>
                       {ticket.technician_name && (
-                        <div className="text-[10px] text-center text-muted-foreground">
+                        <div className="text-xs text-center text-muted-foreground">
                           {isKh ? 'ជាង៖' : 'By:'} {ticket.technician_name}
                         </div>
                       )}
@@ -894,7 +931,7 @@ export function MaintenanceManagement() {
                             <p className="font-bold text-foreground">
                               {isKh ? `បន្ទប់ ${cleanRoomNum}` : `Room ${cleanRoomNum}`}
                             </p>
-                            <p className="text-[11px] text-muted-foreground">
+                            <p className="text-xs text-muted-foreground">
                               {ticket.tenant_name || (isKh ? 'គ្មានអ្នកជួល' : 'Vacant')}
                             </p>
                           </div>
@@ -902,7 +939,7 @@ export function MaintenanceManagement() {
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <Badge className={cn("text-[10px] font-medium border px-2 py-0.5 rounded-md gap-1", catMeta.color)}>
+                        <Badge className={cn("text-xs font-medium border px-2 py-0.5 rounded-md gap-1", catMeta.color)}>
                           <CatIcon className="size-3" />
                           {catMeta.label}
                         </Badge>
@@ -915,7 +952,7 @@ export function MaintenanceManagement() {
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <Badge className={cn("text-[10px] font-bold uppercase border px-2 py-0.5 rounded-md", prioMeta.badge)}>
+                        <Badge className={cn("text-micro font-bold uppercase border px-2 py-0.5 rounded-md", prioMeta.badge)}>
                           {prioMeta.label}
                         </Badge>
                       </td>
@@ -923,7 +960,7 @@ export function MaintenanceManagement() {
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <Badge
                           className={cn(
-                            "text-[10px] font-semibold border px-2 py-0.5 rounded-md",
+                            "text-xs font-semibold border px-2 py-0.5 rounded-md",
                             isCompleted
                               ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
                               : isInProgress
@@ -940,7 +977,7 @@ export function MaintenanceManagement() {
                           <span className="font-bold text-foreground">
                             ${parseFloat(String(ticket.actual_cost || 0)).toFixed(2)}
                           </span>
-                          <span className="text-[11px] text-muted-foreground ml-1.5">
+                          <span className="text-xs text-muted-foreground ml-1.5">
                             (Est: ${parseFloat(String(ticket.estimated_cost || 0)).toFixed(2)})
                           </span>
                         </div>
@@ -952,7 +989,7 @@ export function MaintenanceManagement() {
                             <Button
                               size="sm"
                               onClick={() => handleOpenAssignModal(ticket)}
-                              className="h-8 px-2.5 rounded-lg text-xs font-semibold bg-primary hover:bg-primary/95 text-primary-foreground gap-1 cursor-pointer"
+                              className="h-9 px-2.5 rounded-lg text-xs font-semibold bg-primary hover:bg-primary/95 text-primary-foreground gap-1 cursor-pointer"
                             >
                               <Wrench className="size-3" />
                               {isKh ? 'ចាត់ចែងជាង' : 'Assign'}
@@ -963,7 +1000,7 @@ export function MaintenanceManagement() {
                             <Button
                               size="sm"
                               onClick={() => handleOpenCompleteModal(ticket)}
-                              className="h-8 px-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1 cursor-pointer"
+                              className="h-9 px-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1 cursor-pointer"
                             >
                               <CheckCircle2 className="size-3" />
                               {isKh ? 'បញ្ចប់' : 'Resolve'}
@@ -978,7 +1015,7 @@ export function MaintenanceManagement() {
 
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" className="size-8 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer">
+                              <Button variant="ghost" size="icon" className="size-9 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer">
                                 <MoreHorizontal className="size-3.5" />
                               </Button>
                             </DropdownMenuTrigger>
@@ -1013,7 +1050,7 @@ export function MaintenanceManagement() {
                 <span>{isKh ? 'ជាងប្រចាំការក្នុងបញ្ជី' : 'Verified Technicians'}</span>
                 <Users className="size-3.5 text-primary" />
               </div>
-              <div className="text-2xl font-bold tracking-tight text-foreground font-mono mt-1">
+              <div className="text-xl font-semibold tracking-tight text-foreground font-mono mt-1">
                 {technicians.length} <span className="text-xs font-normal text-muted-foreground">{isKh ? 'នាក់' : 'handymen'}</span>
               </div>
               <div className="text-xs text-muted-foreground mt-1">
@@ -1109,14 +1146,14 @@ export function MaintenanceManagement() {
                         </div>
                         <div>
                           <h3 className="font-bold text-sm text-foreground">{tech.name}</h3>
-                          <div className="text-[11px] text-muted-foreground">
+                          <div className="text-xs text-muted-foreground">
                             {tech.experienceYears != null
                               ? (isKh ? `បទពិសោធន៍ ${tech.experienceYears} ឆ្នាំ` : `${tech.experienceYears} yrs experience`)
                               : (isKh ? 'មិនបានកំណត់បទពិសោធន៍' : 'Experience not set')}
                           </div>
                         </div>
                       </div>
-                      <Badge variant="outline" className="text-[10px] px-2 py-0.5 rounded-full border-border/80 bg-muted/40 font-medium">
+                      <Badge variant="outline" className="text-xs px-2 py-0.5 rounded-full border-border/80 bg-muted/40 font-medium">
                         {tech.category === 'plumbing' ? (isKh ? 'ជាងទឹក' : 'Plumbing') :
                          tech.category === 'electrical' ? (isKh ? 'ជាងភ្លើង & AC' : 'Electric & AC') :
                          tech.category === 'lock_key' ? (isKh ? 'ជាងសោរ' : 'Locks') : (isKh ? 'ទូទៅ' : 'General')}
@@ -1136,7 +1173,7 @@ export function MaintenanceManagement() {
                           {tech.standardRateUsd != null ? (
                             <>
                               ${tech.standardRateUsd} / ដង
-                              <span className="text-[10px] text-muted-foreground font-normal ml-1">
+                              <span className="text-xs text-muted-foreground font-normal ml-1">
                                 (≈ {(tech.standardRateUsd * exchangeRate).toLocaleString()} ៛)
                               </span>
                             </>
@@ -1147,12 +1184,12 @@ export function MaintenanceManagement() {
                       <div className="flex items-center justify-between">
                         <span className="text-muted-foreground">{isKh ? 'ស្ថានភាព៖' : 'Status:'}</span>
                         {activeJob ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
                             <Clock className="size-3" />
                             {isKh ? `ជួសជុលបន្ទប់ ${activeJob.room_number}` : `Room ${activeJob.room_number}`}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                             <CheckCircle2 className="size-3" />
                             {isKh ? 'ទំនេរ (អាចទាក់ទងបាន)' : 'Available'}
                           </span>
@@ -1166,16 +1203,16 @@ export function MaintenanceManagement() {
                     <div className="grid grid-cols-2 gap-2">
                       <a
                         href={`tel:${tech.phone.replace(/\s+/g, '')}`}
-                        className="inline-flex items-center justify-center gap-1.5 h-8 px-2 rounded-lg border border-border bg-background hover:bg-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-lg border border-border bg-background hover:bg-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
                       >
                         <Phone className="size-3.5 text-emerald-600" />
-                        <span className="font-mono text-[11px]">{tech.phone}</span>
+                        <span className="font-mono text-xs">{tech.phone}</span>
                       </a>
                       <a
                         href={`https://t.me/${tech.telegram || tech.phone.replace(/^0/, '855')}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center justify-center gap-1.5 h-8 px-2 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 hover:bg-sky-100 text-xs font-semibold transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 hover:bg-sky-100 text-xs font-semibold transition-colors cursor-pointer"
                       >
                         <Send className="size-3.5" />
                         <span>Telegram</span>
@@ -1186,7 +1223,7 @@ export function MaintenanceManagement() {
                       type="button"
                       onClick={() => handleAssignTechFromDirectory(tech)}
                       variant="outline"
-                      className="w-full h-8 text-xs font-semibold rounded-lg border-primary/30 text-primary hover:bg-primary hover:text-primary-foreground transition-all cursor-pointer gap-1.5"
+                      className="w-full h-9 text-xs font-semibold rounded-lg border-primary/30 text-primary hover:bg-primary hover:text-primary-foreground transition-all cursor-pointer gap-1.5"
                     >
                       <Wrench className="size-3.5" />
                       {isKh ? 'ចាត់ចែងការងារ (Assign Job)' : 'Assign to Ticket'}
@@ -1194,7 +1231,7 @@ export function MaintenanceManagement() {
                     <button
                       type="button"
                       onClick={() => handleDeleteTechnician(tech)}
-                      className="w-full inline-flex items-center justify-center gap-1.5 h-7 rounded-lg text-[11px] font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                      className="w-full inline-flex items-center justify-center gap-1.5 h-7 rounded-lg text-xs font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
                     >
                       <Trash2 className="size-3" />
                       {isKh ? 'លុបចេញពីបញ្ជី' : 'Remove'}
@@ -1247,7 +1284,7 @@ export function MaintenanceManagement() {
                   <select
                     value={formRoomId}
                     onChange={e => setFormRoomId(e.target.value)}
-                    className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none"
+                    className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring"
                     required
                   >
                     <option value="">{isKh ? '-- ជ្រើសរើសបន្ទប់ --' : '-- Select Room --'}</option>
@@ -1264,7 +1301,7 @@ export function MaintenanceManagement() {
                   <select
                     value={formPriority}
                     onChange={e => setFormPriority(e.target.value as any)}
-                    className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none"
+                    className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring"
                   >
                     <option value="urgent">{isKh ? 'បន្ទាន់បំផុត (Urgent)' : 'Urgent'}</option>
                     <option value="high">{isKh ? 'អាទិភាពខ្ពស់ (High)' : 'High'}</option>
@@ -1279,7 +1316,7 @@ export function MaintenanceManagement() {
                 <select
                   value={formCategory}
                   onChange={e => setFormCategory(e.target.value)}
-                  className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none"
+                  className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring"
                 >
                   <option value="plumbing">{isKh ? 'ប្រព័ន្ធទឹក / បន្ទប់ទឹក (Plumbing)' : 'Plumbing'}</option>
                   <option value="electrical">{isKh ? 'ប្រព័ន្ធភ្លើង / អំពូល / ឌុយ (Electrical)' : 'Electrical'}</option>
@@ -1297,7 +1334,7 @@ export function MaintenanceManagement() {
                   placeholder={isKh ? 'ឧ. ទុយោទឹកក្រោមឡាបូធ្លាយ ឬអំពូលភ្លើងបន្ទប់ទឹកដាច់' : 'e.g. Bathroom sink pipe leaking or water heater not heating'}
                   value={formDescription}
                   onChange={e => setFormDescription(e.target.value)}
-                  className="w-full rounded-xl border border-input bg-background p-3 text-xs focus:outline-none"
+                  className="w-full rounded-xl border border-input bg-background p-3 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring"
                 />
               </div>
 
@@ -1361,7 +1398,7 @@ export function MaintenanceManagement() {
               <div className="p-3 rounded-xl bg-muted/30 border border-border/60 text-xs space-y-1">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">{isKh ? 'បញ្ហាខូចខាត:' : 'Reported Issue:'}</span>
-                  <Badge variant="outline" className="text-[10px] font-mono uppercase">
+                  <Badge variant="outline" className="text-micro font-mono uppercase">
                     {assignModalTicket.priority}
                   </Badge>
                 </div>
@@ -1396,7 +1433,7 @@ export function MaintenanceManagement() {
                         </span>
                         <div>
                           <div className="font-bold text-xs text-foreground">{tech.name}</div>
-                          <div className="text-[10px] text-muted-foreground">{tech.skill}</div>
+                          <div className="text-xs text-muted-foreground">{tech.skill}</div>
                         </div>
                       </div>
                       <div className="font-mono text-xs font-semibold text-primary">{tech.phone}</div>
@@ -1455,7 +1492,7 @@ export function MaintenanceManagement() {
                   <div className="font-bold text-sky-700 dark:text-sky-300">
                     {isKh ? 'ផ្ញើព័ត៌មានការងារទៅជាងតាម Telegram' : 'Forward Details to Handyman'}
                   </div>
-                  <div className="text-[10px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     {isKh ? 'ចម្លងសារដែលបានរៀបចំស្វ័យប្រវត្តិដើម្បីផ្ញើទៅជាង' : 'Formatted task message with Room & Tenant details'}
                   </div>
                 </div>
@@ -1464,7 +1501,7 @@ export function MaintenanceManagement() {
                   size="sm"
                   variant="outline"
                   onClick={handleCopyTelegramDispatch}
-                  className="rounded-xl h-8 px-3 text-xs font-semibold border-sky-500/30 text-sky-600 hover:bg-sky-50 cursor-pointer gap-1.5 shrink-0"
+                  className="rounded-xl h-9 px-3 text-xs font-semibold border-sky-500/30 text-sky-600 hover:bg-sky-50 cursor-pointer gap-1.5 shrink-0"
                 >
                   <Send className="size-3" />
                   {copiedTelegramMsg ? (isKh ? 'បានចម្លង!' : 'Copied!') : (isKh ? 'ចម្លងផ្ញើ Telegram' : 'Copy Message')}
@@ -1530,7 +1567,7 @@ export function MaintenanceManagement() {
                     autoFocus
                   />
                   {completeActualCost && (
-                    <div className="text-[10px] text-muted-foreground font-mono">
+                    <div className="text-xs text-muted-foreground font-mono">
                       ≈ {(parseFloat(completeActualCost || '0') * exchangeRate).toLocaleString()} ៛ (អត្រា {exchangeRate.toLocaleString('en-US')})
                     </div>
                   )}
@@ -1634,7 +1671,7 @@ export function MaintenanceManagement() {
                   <select
                     value={newTechCategory}
                     onChange={e => setNewTechCategory(e.target.value as any)}
-                    className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none"
+                    className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring"
                   >
                     <option value="plumbing">{isKh ? 'ជាងទឹក / បន្ទប់ទឹក' : 'Plumbing'}</option>
                     <option value="electrical">{isKh ? 'ជាងភ្លើង & AC' : 'Electrical & AC'}</option>
@@ -1676,7 +1713,7 @@ export function MaintenanceManagement() {
                   placeholder={isKh ? 'ឧ. នៅជិតផ្សារទួលគោក មកដល់ក្នុងរង្វង់ ២០ នាទី' : 'e.g. Near Toul Kork market, arrives within 20 mins'}
                   value={newTechNotes}
                   onChange={e => setNewTechNotes(e.target.value)}
-                  className="w-full rounded-xl border border-input bg-background p-3 text-xs focus:outline-none"
+                  className="w-full rounded-xl border border-input bg-background p-3 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring"
                 />
               </div>
             </div>

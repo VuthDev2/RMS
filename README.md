@@ -44,7 +44,7 @@ The application is a single Next.js deployment: server-rendered pages, route han
 | **Rooms** | Room inventory, capacity, occupancy status, rent and utility configuration |
 | **Residents** | Tenant records, room assignment, move-in/move-out, contact and billing details |
 | **Invoicing** | Rent and utility invoices per billing period, status tracking, PDF print reports |
-| **Payments** | Payment recording, ABA PayWay webhook ingestion, outstanding-balance alerts |
+| **Payments** | Append-only payment ledger with numbered receipts, void-with-reason, ABA PayWay webhook ingestion, outstanding-balance alerts |
 | **Expenses** | Operating costs by category and property, feeding profitability reports |
 | **Utilities** | Meter readings, consumption calculation and automatic utility invoicing |
 | **Maintenance** | Tickets with priority, status workflow, technician assignment and history |
@@ -131,6 +131,7 @@ Schema changes live in `migrations/` as ordered, reviewable SQL files:
 | `001_add_maintenance_fields.sql` | Maintenance ticket workflow and technician fields |
 | `002_payment_alert_idempotency.sql` | De-duplication keys for payment alerts |
 | `003_technicians.sql` | Technician records and assignments |
+| `004_payments_ledger.sql` | Payments ledger with receipts, invoice tenant snapshot and due dates, one invoice per room per month, late-fee policy |
 
 Apply them with `npm run migrate` (runs `scripts/migrations/migrate-neon.mjs` against `DATABASE_URL`), or
 call `npm run migrate:<name>` for a single file. Because migrations are additive SQL, they are
@@ -151,7 +152,7 @@ safe to run against a fresh branch and can be reviewed in a pull request like an
 | `npm test` | Unit tests (Vitest, single run) |
 | `npm run test:watch` | Vitest in watch mode |
 | `npm run migrate` | Apply all pending migrations |
-| `npm run migrate:maintenance` / `:payments` / `:technicians` | Apply one migration |
+| `npm run migrate:maintenance` / `:payments` / `:technicians` / `:ledger` | Apply one migration |
 | `npm run db:inspect` | Print tables, columns and row counts from the database |
 | `npm run db:seed` | Load demo data (`scripts/db/seed-sokha.mjs`) |
 | `npm run db:check` | Connectivity check for Postgres and object storage |

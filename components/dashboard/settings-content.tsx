@@ -63,6 +63,10 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
   // Billing config
   const [defaultRent, setDefaultRent] = useState('65');
   const [billingDay, setBillingDay] = useState('1');
+  const [graceDays, setGraceDays] = useState('0');
+  const [lateFeeType, setLateFeeType] = useState<'none' | 'flat' | 'percent'>('none');
+  const [lateFeeValue, setLateFeeValue] = useState('0');
+  const [lateFeeCap, setLateFeeCap] = useState('');
   const [fixedFees, setFixedFees] = useState<{ label: string; amountUsd: string }[]>([]);
   const [firstBillUtilities, setFirstBillUtilities] = useState(true);
   const [telegramChatId, setTelegramChatId] = useState('');
@@ -90,6 +94,10 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
           if (p.exchange_rate) setExchangeRate(p.exchange_rate.toString());
           if (p.default_rent_usd != null) setDefaultRent(p.default_rent_usd.toString());
           if (p.billing_day != null) setBillingDay(p.billing_day.toString());
+          if (p.grace_days != null) setGraceDays(p.grace_days.toString());
+          if (p.late_fee_type) setLateFeeType(p.late_fee_type);
+          if (p.late_fee_value != null) setLateFeeValue(String(p.late_fee_value));
+          if (p.late_fee_cap_usd != null) setLateFeeCap(String(p.late_fee_cap_usd));
           if (Array.isArray(p.fixed_fees)) {
             setFixedFees(p.fixed_fees.map((f: any) => ({ label: String(f.label ?? ''), amountUsd: String(f.amountUsd ?? '') })));
           }
@@ -123,6 +131,10 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
           exchangeRate: parseInt(exchangeRate, 10) || 4100,
           defaultRentUsd: parseFloat(defaultRent) || 65,
           billingDay: parseInt(billingDay, 10) || 1,
+          graceDays: parseInt(graceDays, 10) || 0,
+          lateFeeType,
+          lateFeeValue: parseFloat(lateFeeValue) || 0,
+          lateFeeCapUsd: lateFeeCap === '' ? null : parseFloat(lateFeeCap) || 0,
           fixedFees: fixedFees
             .filter(f => f.label.trim() && f.amountUsd !== '')
             .map(f => ({ label: f.label.trim(), amountUsd: parseFloat(f.amountUsd) || 0 })),
@@ -184,14 +196,14 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-border/40">
         <div>
           <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
               {t.settings_title}
             </h1>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
               <Building2 className="size-3.5" />
               {propertyName || t.dash_property_badge}
             </span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
               <Check className="size-3" />
               {language === 'kh' ? 'ភ្ជាប់ជាមួយ ABA PayWay & Neon' : 'Connected to ABA & Neon'}
             </span>
@@ -224,7 +236,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
             <Check className="size-4 shrink-0" />
             <span>{t.settings_saved_success}</span>
           </div>
-          <span className="text-[11px] text-emerald-700 dark:text-emerald-300 font-normal">
+          <span className="text-xs text-emerald-700 dark:text-emerald-300 font-normal">
             {language === 'kh' ? 'វិក្កយបត្រ និងកុងទ័រទាំងអស់ត្រូវបានធ្វើបច្ចុប្បន្នភាព' : 'Invoices & meters updated with new tariffs'}
           </span>
         </div>
@@ -370,7 +382,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                 </div>
               </div>
 
-              <Badge className="bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20 text-[11px] font-bold">
+              <Badge className="bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20 text-xs font-bold">
                 ABA PayWay
               </Badge>
             </div>
@@ -383,7 +395,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                   </Label>
                   <div className="h-9.5 px-3 rounded-xl bg-muted/40 border border-border/80 flex items-center justify-between text-xs font-semibold text-foreground">
                     <span>ABA Bank</span>
-                    <Badge variant="outline" className="text-[10px] text-muted-foreground">Bakong</Badge>
+                    <Badge variant="outline" className="text-xs text-muted-foreground">Bakong</Badge>
                   </div>
                 </div>
 
@@ -398,7 +410,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                     placeholder={language === 'kh' ? 'ឈ្មោះម្ចាស់គណនី' : 'ACCOUNT HOLDER NAME'}
                     className="h-9.5 text-xs rounded-xl bg-background border-border/80 font-mono uppercase tracking-wider font-semibold"
                   />
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {language === 'kh' ? 'ឈ្មោះជាអក្សរឡាតាំងធំ ដូចក្នុងកាតធនាគារ' : 'Latin uppercase matching your ABA Bank account'}
                   </p>
                 </div>
@@ -416,7 +428,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                     placeholder="000 123 456"
                     className="h-9.5 text-xs rounded-xl bg-background border-border/80 font-mono font-semibold"
                   />
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {language === 'kh' ? 'លេខគណនី ABA ៩ ខ្ទង់' : '9-digit ABA Bank account number'}
                   </p>
                 </div>
@@ -438,7 +450,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                       ៛ / $1
                     </span>
                   </div>
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {language === 'kh' ? 'អត្រាប្តូរប្រាក់ផ្លូវការសម្រាប់វិក្កយបត្រ (ទីផ្សារ ~4,100)' : 'Exchange rate used for invoice conversions'}
                   </p>
                 </div>
@@ -455,7 +467,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                   placeholder="-1001234567890"
                   className="h-9.5 text-xs rounded-xl bg-background border-border/80 font-mono"
                 />
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {language === 'kh'
                     ? 'បញ្ចូលលេខសម្គាល់ក្រុម (chat id) ដែលមាន bot ABA PayWay និង bot របស់អ្នក។ សារទូទាត់នឹងកត់វិក្កយបត្រដោយស្វ័យប្រវត្តិ។'
                     : 'Paste the group chat id that contains the ABA PayWay bot. Payment messages are then matched to invoices automatically at /api/payments/telegram.'}
@@ -490,7 +502,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                     <Zap className="size-3.5 text-amber-500" />
                     {t.settings_field_elec_rate}
                   </span>
-                  <Badge variant="outline" className="text-[10px] text-muted-foreground">EDC</Badge>
+                  <Badge variant="outline" className="text-xs text-muted-foreground">EDC</Badge>
                 </div>
                 <div className="relative">
                   <Input
@@ -505,7 +517,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                     ៛ / kWh
                   </span>
                 </div>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {language === 'kh' ? 'ស្តង់ដារអគ្គិសនី: 800 - 1,200 ៛' : 'EDC standard: 800 - 1,200 ៛'}
                 </p>
               </div>
@@ -517,7 +529,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                     <Droplets className="size-3.5 text-sky-500" />
                     {t.settings_field_water_rate}
                   </span>
-                  <Badge variant="outline" className="text-[10px] text-muted-foreground">PPWSA</Badge>
+                  <Badge variant="outline" className="text-xs text-muted-foreground">PPWSA</Badge>
                 </div>
                 <div className="relative">
                   <Input
@@ -532,7 +544,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                     ៛ / m³
                   </span>
                 </div>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {language === 'kh' ? 'ស្តង់ដាររដ្ឋាករទឹក: 1,500 - 2,500 ៛' : 'PPWSA standard: 1,500 - 2,500 ៛'}
                 </p>
               </div>
@@ -544,7 +556,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                     <Trash2 className="size-3.5 text-emerald-500" />
                     {t.settings_field_garbage_fee}
                   </span>
-                  <Badge variant="outline" className="text-[10px] text-muted-foreground">{t.fixed}</Badge>
+                  <Badge variant="outline" className="text-xs text-muted-foreground">{t.fixed}</Badge>
                 </div>
                 <div className="relative">
                   <Input
@@ -559,7 +571,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                     ៛ / ខែ
                   </span>
                 </div>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {language === 'kh' ? 'សេវាប្រមូលសំរាមប្រចាំខែ' : 'Fixed monthly waste collection'}
                 </p>
               </div>
@@ -597,7 +609,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                   placeholder="65"
                   className="h-9.5 text-xs rounded-xl bg-background border-border/80 font-mono"
                 />
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {language === 'kh' ? 'ប្រើនៅពេលបង្កើតបន្ទប់ថ្មី' : 'Applied to new rooms and invoices without a rent'}
                 </p>
               </div>
@@ -615,10 +627,81 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                   placeholder="1"
                   className="h-9.5 text-xs rounded-xl bg-background border-border/80 font-mono"
                 />
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {language === 'kh' ? 'បង្ហាញជាកាលកំណត់នៅលើវិក្កយបត្រអ្នកជួល' : 'Shown as the due date on tenant invoices'}
                 </p>
               </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-foreground">
+                  {language === 'kh' ? 'ថ្ងៃអនុគ្រោះមុនគិតថ្លៃយឺត' : 'Grace period (days)'}
+                </Label>
+                <Input
+                  type="number"
+                  min="0"
+                  max="365"
+                  value={graceDays}
+                  onChange={(e) => setGraceDays(e.target.value)}
+                  placeholder="0"
+                  className="h-9.5 text-xs rounded-xl bg-background border-border/80 font-mono"
+                />
+                <p className="text-xs text-muted-foreground">
+                  {language === 'kh'
+                    ? 'ថ្ងៃបន្ថែមបន្ទាប់ពីកាលកំណត់ មុនពេលគិតថ្លៃយឺត'
+                    : 'Extra days after the due date before a late fee applies'}
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-foreground">
+                  {language === 'kh' ? 'គោលការណ៍ថ្លៃយឺត' : 'Late fee policy'}
+                </Label>
+                <select
+                  value={lateFeeType}
+                  onChange={(e) => setLateFeeType(e.target.value as 'none' | 'flat' | 'percent')}
+                  className="h-9.5 w-full rounded-xl border border-border/80 bg-background px-3 text-xs"
+                >
+                  <option value="none">{language === 'kh' ? 'មិនគិតថ្លៃយឺត' : 'No late fee'}</option>
+                  <option value="flat">{language === 'kh' ? 'ចំនួនថេរ (USD)' : 'Flat amount (USD)'}</option>
+                  <option value="percent">{language === 'kh' ? 'ភាគរយនៃប្រាក់ជំពាក់' : 'Percent of balance'}</option>
+                </select>
+              </div>
+
+              {lateFeeType !== 'none' && (
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium text-foreground">
+                    {lateFeeType === 'percent'
+                      ? (language === 'kh' ? 'ភាគរយ (%)' : 'Percentage (%)')
+                      : (language === 'kh' ? 'ចំនួន (USD)' : 'Amount (USD)')}
+                  </Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={lateFeeValue}
+                    onChange={(e) => setLateFeeValue(e.target.value)}
+                    placeholder={lateFeeType === 'percent' ? '5' : '10'}
+                    className="h-9.5 text-xs rounded-xl bg-background border-border/80 font-mono"
+                  />
+                </div>
+              )}
+
+              {lateFeeType !== 'none' && (
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium text-foreground">
+                    {language === 'kh' ? 'ដែនកំណត់អតិបរមា (USD)' : 'Maximum fee (USD)'}
+                  </Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={lateFeeCap}
+                    onChange={(e) => setLateFeeCap(e.target.value)}
+                    placeholder={language === 'kh' ? 'ទុកទទេ = គ្មានដែនកំណត់' : 'Leave empty for no cap'}
+                    className="h-9.5 text-xs rounded-xl bg-background border-border/80 font-mono"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="space-y-2 text-xs">
@@ -630,14 +713,14 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                   type="button"
                   variant="outline"
                   onClick={() => setFixedFees(prev => [...prev, { label: '', amountUsd: '' }])}
-                  className="h-8 rounded-lg text-[11px] gap-1.5"
+                  className="h-9 rounded-lg text-xs gap-1.5"
                 >
                   <Plus className="size-3.5" /> {language === 'kh' ? 'បន្ថែម' : 'Add fee'}
                 </Button>
               </div>
 
               {fixedFees.length === 0 ? (
-                <p className="text-[11px] text-muted-foreground py-1">
+                <p className="text-xs text-muted-foreground py-1">
                   {language === 'kh'
                     ? 'គ្មានថ្លៃបន្ថែម — ឧ. WiFi $5 ឬ ចំណតរថយន្ត $10'
                     : 'No extras yet — e.g. WiFi $5 or parking $10'}
@@ -681,7 +764,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                   onChange={(e) => setFirstBillUtilities(e.target.checked)}
                   className="size-3.5 accent-[var(--primary)]"
                 />
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   {language === 'kh'
                     ? 'គិតថ្លៃភ្លើង-ទឹក ក្នុងវិក្កយបត្រដំបូង'
                     : 'Include utilities on the first invoice'}
@@ -722,7 +805,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                 </Label>
                 <div className="h-9.5 px-3 rounded-xl bg-muted/40 border border-border/80 flex items-center justify-between text-xs text-foreground font-semibold">
                   <span>{language === 'kh' ? 'ម្ចាស់ផ្ទះជួល' : 'Property Owner'}</span>
-                  <Badge className="bg-emerald-500/10 text-emerald-600 border-none text-[10px]">{t.verified}</Badge>
+                  <Badge className="bg-emerald-500/10 text-emerald-600 border-none text-xs">{t.verified}</Badge>
                 </div>
               </div>
             </div>
@@ -755,12 +838,12 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                   {t.settings_preview_title}
                 </h3>
               </div>
-              <Badge variant="outline" className="text-[10px] text-muted-foreground font-normal">
+              <Badge variant="outline" className="text-xs text-muted-foreground font-normal">
                 {language === 'kh' ? 'គំរូផ្សាយផ្ទាល់' : 'Live Preview'}
               </Badge>
             </div>
 
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               {t.settings_preview_desc}
             </p>
 
@@ -771,16 +854,16 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                 <div className="font-bold text-sm text-foreground">
                   {propertyName || (language === 'kh' ? 'ផ្ទះជួលរបស់អ្នក' : 'Your property')}
                 </div>
-                <div className="text-[11px] text-muted-foreground flex items-center gap-1">
+                <div className="text-xs text-muted-foreground flex items-center gap-1">
                   <Phone className="size-3" /> {landlordPhone || '—'}
                 </div>
-                <div className="text-[10px] text-muted-foreground truncate">
+                <div className="text-xs text-muted-foreground truncate">
                   {street}, {sangkat}, {khan}, {province}
                 </div>
               </div>
 
               {/* Sample Breakdown */}
-              <div className="space-y-1.5 text-[11px]">
+              <div className="space-y-1.5 text-xs">
                 <div className="flex items-center justify-between text-muted-foreground">
                   <span>{language === 'kh' ? 'ថ្លៃបន្ទប់ (បន្ទប់ ១០១):' : 'Room Rent (Room 101):'}</span>
                   <span className="font-mono font-medium text-foreground">${previewCalc.rentUsd.toFixed(2)}</span>
@@ -802,7 +885,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                   <span>{language === 'kh' ? 'សរុបត្រូវបង់:' : 'Total Due:'}</span>
                   <div className="text-right">
                     <span className="text-primary font-mono text-sm">${previewCalc.totalUsd}</span>
-                    <div className="text-[10px] font-mono font-normal text-muted-foreground">
+                    <div className="text-xs font-mono font-normal text-muted-foreground">
                       ≈ {previewCalc.totalKhr.toLocaleString()} ៛
                     </div>
                   </div>
@@ -811,7 +894,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
 
               {/* Live ABA KHQR Code */}
               <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-rose-500/20 text-center space-y-1.5">
-                <div className="text-[11px] font-bold text-rose-600 flex items-center justify-center gap-1">
+                <div className="text-xs font-bold text-rose-600 flex items-center justify-center gap-1">
                   <QrCode className="size-3.5" /> ABA KHQR
                 </div>
                 <div className="flex justify-center py-1">
@@ -826,7 +909,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                 <div className="font-mono font-bold text-xs text-foreground uppercase tracking-wider">
                   {accountName || '—'}
                 </div>
-                <div className="text-[10px] font-mono text-muted-foreground">
+                <div className="text-xs font-mono text-muted-foreground">
                   {accountNumber ? `${accountNumber} · ABA Bank` : (language === 'kh' ? 'មិនទាន់កំណត់គណនី' : 'No ABA account set')}
                 </div>
               </div>
@@ -839,7 +922,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
               <Info className="size-3.5 text-primary" />
               <span>{language === 'kh' ? 'ឯកសារយោងអត្រាទីផ្សារ' : 'Phnom Penh Tariff Reference'}</span>
             </div>
-            <div className="text-[11px] text-muted-foreground space-y-1">
+            <div className="text-xs text-muted-foreground space-y-1">
               <p>• <strong>{language === 'kh' ? 'ភ្លើងរដ្ឋ EDC' : 'EDC Electricity'}</strong>: 800៛ - 1,200៛ / kWh</p>
               <p>• <strong>{language === 'kh' ? 'ទឹករដ្ឋ PPWSA' : 'PPWSA Water'}</strong>: 1,500៛ - 2,500៛ / m³</p>
               <p>• <strong>{language === 'kh' ? 'អត្រាប្តូរប្រាក់' : 'Exchange Rate'}</strong>: 4,050៛ - 4,120៛ / $1 USD</p>

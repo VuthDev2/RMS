@@ -3,7 +3,10 @@ import { z } from "zod";
 import { sql } from "@/lib/neon/db";
 import { verifyPortalToken } from "@/lib/portal/token";
 
-const CATEGORIES = new Set(["plumbing", "electrical", "ac", "door_lock", "general"]);
+// `door_lock` is the portal's legacy name for the same category the dashboard
+// and technician directory call `lock_key`; both are accepted and stored as the
+// canonical `lock_key` so tickets stay assignable.
+const CATEGORIES = new Set(["plumbing", "electrical", "ac", "door_lock", "lock_key", "general"]);
 const PRIORITIES = new Set(["low", "medium", "high"]);
 const maintenanceBodySchema = z.object({
   propertyId: z.string().trim().min(1).max(200),
@@ -47,7 +50,11 @@ export async function POST(req: Request) {
     `;
 
     const issueCategory =
-      typeof category === "string" && CATEGORIES.has(category) ? category : "general";
+      typeof category === "string" && CATEGORIES.has(category)
+        ? category === "door_lock"
+          ? "lock_key"
+          : category
+        : "general";
     const issuePriority =
       typeof priority === "string" && PRIORITIES.has(priority) ? priority : "medium";
 

@@ -4,9 +4,11 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { currentBillingMonth } from '@/lib/billing';
 import { DollarSign, CheckCircle2, Clock, Search, CreditCard, QrCode, Send, Copy, Check, AlertCircle, Receipt, Wallet, RefreshCcw, PlusCircle, FileCheck2, Printer, Users } from 'lucide-react';
 import { Card } from '@/components/ui/card';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { MetricCard } from './metric-card';
 import { cn } from '@/lib/utils';
 import { PaywayAlertsPanel } from '@/components/dashboard/payway-alerts-panel';
 import { printReport } from '@/lib/billing/print-report';
@@ -43,6 +45,11 @@ export interface InvoiceRecord {
   paidDate?: string;
   billingMonth: string;
   notes?: string;
+  dueDate?: string;
+  daysPastDue?: number;
+  lateFeeUsd?: number;
+  receiptNumber?: string;
+  paymentCount?: number;
 }
 
 export function FinanceContent() {
@@ -58,6 +65,8 @@ export function FinanceContent() {
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceRecord | null>(null);
   const [paymentModalInvoice, setPaymentModalInvoice] = useState<InvoiceRecord | null>(null);
   const [receiptModalInvoice, setReceiptModalInvoice] = useState<InvoiceRecord | null>(null);
+  const [receiptPayments, setReceiptPayments] = useState<any[]>([]);
+  const [applyingLateFees, setApplyingLateFees] = useState(false);
   
   // Payment recording form state
   const [paymentAmountUsd, setPaymentAmountUsd] = useState<string>('');
@@ -87,11 +96,16 @@ export function FinanceContent() {
             const paidUsd = parseFloat(inv.paid_amount_usd || (inv.status === 'paid' ? totalUsd : 0));
             const balanceUsd = Math.max(0, parseFloat(inv.balance_usd ?? (totalUsd - paidUsd)));
             
-            let status: 'Paid' | 'Partial' | 'Pending' = 'Pending';
-            if (balanceUsd === 0 || inv.status === 'paid') {
+            // The server derives the status (paid / partial / overdue) from the
+            // payment ledger and the invoice due date.
+            const effective = String(inv.effective_status || inv.status || 'pending').toLowerCase();
+            let status: InvoiceRecord['status'] = 'Pending';
+            if (effective === 'paid') {
               status = 'Paid';
-            } else if (paidUsd > 0 || inv.status === 'partial') {
+            } else if (effective === 'partial') {
               status = 'Partial';
+            } else if (effective === 'overdue') {
+              status = 'Overdue';
             }
 
             return {
@@ -119,6 +133,13 @@ export function FinanceContent() {
               paidDate: inv.paid_at ? new Date(inv.paid_at).toLocaleDateString('en-GB') : undefined,
               billingMonth: inv.month_year,
               notes: inv.notes,
+              dueDate: inv.due_date
+                ? new Date(inv.due_date).toLocaleDateString('en-GB')
+                : undefined,
+              daysPastDue: Number(inv.days_past_due) || 0,
+              lateFeeUsd: parseFloat(inv.late_fee_usd || 0),
+              receiptNumber: inv.last_receipt_number || undefined,
+              paymentCount: Number(inv.payment_count) || 0,
             };
           });
           setInvoices(mapped);
@@ -131,6 +152,24 @@ export function FinanceContent() {
   useEffect(() => {
     fetchInvoices();
   }, []);
+
+  // The receipt shows the ledger behind the invoice, not just a balance.
+  useEffect(() => {
+    if (!receiptModalInvoice) {
+      setReceiptPayments([]);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/invoices/${receiptModalInvoice.id}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (!cancelled && data.success) setReceiptPayments(data.payments || []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [receiptModalInvoice?.id]);
 
   // Signed tenant-portal URLs (server-minted) for the reminder messages.
   useEffect(() => {
@@ -221,15 +260,76 @@ export function FinanceContent() {
         }),
       });
 
-      if (res.ok) {
+      const data = await res.json();
+      if (res.ok && data.success) {
+        if (data.payment?.receiptNumber) {
+          toast.success(
+            isKh
+              ? `បានកត់ត្រា $${Number(data.payment.amountUsd).toFixed(2)} — បង្កាន់ដៃ ${data.payment.receiptNumber}`
+              : `Recorded $${Number(data.payment.amountUsd).toFixed(2)} — receipt ${data.payment.receiptNumber}`
+          );
+        }
         setPaymentModalInvoice(null);
         fetchInvoices();
         window.dispatchEvent(new Event('invoice-updated'));
+      } else {
+        toast.error(data.error || 'Could not record the payment');
       }
     } catch (err) {
       console.error('Error saving payment:', err);
     } finally {
       setSubmittingPayment(false);
+    }
+  };
+
+  const handleVoidPayment = async (paymentId: string, receiptNumber: string) => {
+    if (!window.confirm(
+      isKh
+        ? `បោះបង់បង្កាន់ដៃ ${receiptNumber}? ប្រាក់នឹងត្រូវដកចេញពីវិក្កយបត្រ ប៉ុន្តែប្រវត្តិនៅរក្សា។`
+        : `Void receipt ${receiptNumber}? The amount is removed from the invoice but the record stays.`
+    )) {
+      return;
+    }
+    try {
+      const res = await fetch(`/api/payments/${paymentId}/void`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: 'Voided by the landlord from the receipt view' }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success(data.message);
+        setReceiptPayments((prev) =>
+          prev.map((p) =>
+            p.id === paymentId ? { ...p, voided_at: new Date().toISOString() } : p
+          )
+        );
+        fetchInvoices();
+        window.dispatchEvent(new Event('invoice-updated'));
+      } else {
+        toast.error(data.error || 'Could not void the payment');
+      }
+    } catch (err) {
+      console.error('Error voiding payment:', err);
+    }
+  };
+
+  const handleApplyLateFees = async () => {
+    setApplyingLateFees(true);
+    try {
+      const res = await fetch('/api/invoices/late-fees', { method: 'POST' });
+      const data = await res.json();
+      if (data.success) {
+        toast.success(data.message);
+        fetchInvoices();
+        window.dispatchEvent(new Event('invoice-updated'));
+      } else {
+        toast.error(data.error || 'Could not apply late fees');
+      }
+    } catch (err) {
+      console.error('Error applying late fees:', err);
+    } finally {
+      setApplyingLateFees(false);
     }
   };
 
@@ -376,7 +476,7 @@ Thank you!`;
     const dueDay = property?.billing_day ? String(property.billing_day) : null;
     const lines = [
       `📢 សេចក្តីជូនដំណឹងអំពីការទូទាត់ថ្លៃបន្ទប់ជួល (ខែ ${monthLabel})`,
-      `🏢 អគារ៖ ${property?.name || 'Dormify'}${addressLine ? ` (${addressLine})` : ''}`,
+      `🏢 អគារ៖ ${property?.name || 'BONTOB'}${addressLine ? ` (${addressLine})` : ''}`,
       ...(dueDay ? [`📅 កាលបរិច្ឆេទកំណត់បង់៖ ថ្ងៃទី ${dueDay} នៃខែ`] : []),
       `━━━━━━━━━━━━━━━━━━━━━━━━`,
       `សូមជម្រាបជូនបងប្អូនអ្នកជួលទាំងអស់ខាងក្រោម មេត្តាជួយពិនិត្យ និងទូទាត់វិក្កយបត្រខែនេះ៖`,
@@ -410,7 +510,7 @@ Thank you!`;
       title: isKh ? `របាយការណ៍វិក្កយបត្រ ${monthLabel}` : `Invoice report ${monthLabel}`,
       subtitle: property?.name
         ? [property.name, property.address].filter(Boolean).join(' · ')
-        : 'Dormify',
+        : 'BONTOB',
       columns: isKh
         ? ['បន្ទប់', 'អ្នកជួល', 'ខែ', 'សរុប ($)', 'បានបង់ ($)', 'នៅសល់ ($)', 'ស្ថានភាព']
         : ['Room', 'Tenant', 'Month', 'Total ($)', 'Paid ($)', 'Balance ($)', 'Status'],
@@ -431,7 +531,7 @@ Thank you!`;
       ],
       note: `${filteredInvoices.length} invoice(s) · generated ${new Date().toLocaleDateString('en-GB')}`,
     });
-    if (!opened) alert('Allow pop-ups to print or save this report as PDF.');
+    if (!opened) toast.warning('Allow pop-ups to print or save this report as PDF.');
   };
 
   return (
@@ -440,15 +540,15 @@ Thank you!`;
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-border/40">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight text-foreground">
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
               {t.payments_title}
             </h1>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-muted text-muted-foreground border border-border">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-muted text-muted-foreground border border-border">
               <Wallet className="size-3 text-primary" />
               ABA KHQR
             </span>
           </div>
-          <p className="text-xs text-muted-foreground mt-1">
+          <p className="mt-1 text-xs text-muted-foreground">
             {t.payments_subtitle}
           </p>
         </div>
@@ -458,7 +558,7 @@ Thank you!`;
             <Button
               variant="outline"
               size="sm"
-              className="h-8.5 px-3 rounded-lg border-border hover:bg-muted text-foreground text-xs font-medium gap-1.5 cursor-pointer"
+              className="h-9 px-3 rounded-lg border-border hover:bg-muted text-foreground text-xs font-medium gap-1.5 cursor-pointer"
               onClick={() => setBatchBroadcastOpen(true)}
               title={isKh ? 'ផ្ញើសាររំលឹកបង់ប្រាក់ជាកញ្ចប់តាម Telegram' : 'Batch Telegram Reminder Broadcast'}
             >
@@ -469,7 +569,7 @@ Thank you!`;
 
           <Button
             size="sm"
-            className="h-8.5 px-3.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold gap-1.5 shadow-2xs cursor-pointer"
+            className="h-9 px-3.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold gap-1.5 shadow-2xs cursor-pointer"
             onClick={handleGenerateInvoices}
             disabled={generating}
           >
@@ -480,7 +580,19 @@ Thank you!`;
           <Button
             variant="ghost"
             size="sm"
-            className="h-8.5 px-2.5 rounded-lg text-xs text-muted-foreground hover:text-foreground gap-1"
+            className="h-9 px-2.5 rounded-lg text-xs text-muted-foreground hover:text-foreground gap-1"
+            onClick={handleApplyLateFees}
+            disabled={applyingLateFees}
+            title={isKh ? 'គិតថ្លៃយឺតតាមគោលការណ៍របស់អចលនទ្រព្យ' : 'Charge late fees on overdue invoices'}
+          >
+            <AlertCircle className="size-3.5" />
+            {isKh ? 'ថ្លៃយឺត' : 'Late fees'}
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-9 px-2.5 rounded-lg text-xs text-muted-foreground hover:text-foreground gap-1"
             onClick={handlePrintReport}
             title={isKh ? 'បោះពុម្ព / ទាញយក PDF' : 'Print or save as PDF'}
           >
@@ -491,7 +603,7 @@ Thank you!`;
           <Button
             variant="ghost"
             size="sm"
-            className="h-8.5 px-2.5 rounded-lg text-xs text-muted-foreground hover:text-foreground gap-1"
+            className="h-9 px-2.5 rounded-lg text-xs text-muted-foreground hover:text-foreground gap-1"
             onClick={fetchInvoices}
           >
             <RefreshCcw className="size-3.5" />
@@ -500,68 +612,58 @@ Thank you!`;
         </div>
       </div>
 
-      {/* 4 Professional KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <Card className="p-4 rounded-xl border border-border/70 bg-card shadow-2xs space-y-1">
-          <div className="text-xs font-medium text-muted-foreground flex items-center justify-between">
-            <span>{t.meters_total_billed}</span>
-            <DollarSign className="size-3.5 text-muted-foreground" />
-          </div>
-          <div className="text-xl font-bold tracking-tight text-foreground font-mono">
-            ${stats.totalBilled.toFixed(2)}
-          </div>
-          <div className="text-xs text-muted-foreground">
-            {stats.totalCount} {t.unit} ({currentBillingMonth().split('-').reverse().join('/')})
-          </div>
-        </Card>
+      {/* Key metrics */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <MetricCard
+          label={t.meters_total_billed}
+          value={`$${stats.totalBilled.toFixed(2)}`}
+          sub={`${stats.totalCount} ${t.unit} · ${currentBillingMonth().split('-').reverse().join('/')}`}
+          icon={DollarSign}
+          iconClassName="bg-primary/10 text-primary"
+        />
 
-        <Card className="p-4 rounded-xl border border-border/70 bg-card shadow-2xs space-y-1">
-          <div className="text-xs font-medium text-muted-foreground flex items-center justify-between">
-            <span>{t.dash_kpi_collected_revenue}</span>
-            <CheckCircle2 className="size-3.5 text-emerald-600" />
-          </div>
-          <div className="text-xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 font-mono">
-            ${stats.totalPaid.toFixed(2)}
-          </div>
-          <div className="text-xs text-muted-foreground font-mono">
-            {Math.round(stats.totalPaid * exchangeRate).toLocaleString()} ៛ ({stats.paidCount} {t.paid})
-          </div>
-        </Card>
+        <MetricCard
+          label={t.dash_kpi_collected_revenue}
+          value={`$${stats.totalPaid.toFixed(2)}`}
+          sub={`${Math.round(stats.totalPaid * exchangeRate).toLocaleString()} ៛ · ${stats.paidCount} ${t.paid}`}
+          icon={CheckCircle2}
+          iconClassName="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+          valueClassName="text-emerald-700 dark:text-emerald-400"
+          progress={stats.collectionRate}
+          progressClassName="bg-emerald-500"
+        />
 
-        <Card className="p-4 rounded-xl border border-border/70 bg-card shadow-2xs space-y-1">
-          <div className="text-xs font-medium text-muted-foreground flex items-center justify-between">
-            <span>{isKh ? 'នៅខ្វះមិនទាន់បង់' : 'Outstanding Balance'}</span>
-            <AlertCircle className="size-3.5 text-rose-500" />
-          </div>
-          <div className="text-xl font-bold tracking-tight text-rose-600 dark:text-rose-400 font-mono">
-            ${stats.totalPending.toFixed(2)}
-          </div>
-          <div className="text-xs text-muted-foreground font-mono">
-            {Math.round(stats.totalPending * exchangeRate).toLocaleString()} ៛ ({stats.totalCount - stats.paidCount} {t.pending})
-          </div>
-          {pendingInvoices.length > 0 && (
-            <button
-              onClick={() => setBatchBroadcastOpen(true)}
-              className="text-[11px] font-medium text-primary hover:underline flex items-center gap-1 pt-0.5 cursor-pointer"
-            >
-              <Send className="size-2.5" />
-              <span>{isKh ? 'ផ្ញើរំលឹកគ្រប់បន្ទប់ជំពាក់' : 'Broadcast to all pending'}</span>
-            </button>
-          )}
-        </Card>
+        <MetricCard
+          label={isKh ? 'នៅខ្វះមិនទាន់បង់' : 'Outstanding Balance'}
+          value={`$${stats.totalPending.toFixed(2)}`}
+          sub={`${Math.round(stats.totalPending * exchangeRate).toLocaleString()} ៛ · ${stats.totalCount - stats.paidCount} ${t.pending}`}
+          icon={AlertCircle}
+          iconClassName="bg-rose-500/10 text-rose-600 dark:text-rose-400"
+          valueClassName="text-rose-700 dark:text-rose-400"
+          footer={
+            pendingInvoices.length > 0 ? (
+              <button
+                onClick={() => setBatchBroadcastOpen(true)}
+                className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+              >
+                <Send className="size-2.5" />
+                <span>{isKh ? 'ផ្ញើរំលឹកគ្រប់បន្ទប់ជំពាក់' : 'Broadcast to all pending'}</span>
+              </button>
+            ) : undefined
+          }
+        />
 
-        <Card className="p-4 rounded-xl border border-border/70 bg-card shadow-2xs space-y-1">
-          <div className="text-xs font-medium text-muted-foreground flex items-center justify-between">
-            <span>{isKh ? 'អត្រាប្រមូលប្រាក់' : 'Collection Rate'}</span>
-            <Clock className="size-3.5 text-muted-foreground" />
-          </div>
-          <div className="text-xl font-bold tracking-tight text-foreground font-mono">
-            {stats.collectionRate}%
-          </div>
-          <div className="text-xs text-muted-foreground">
-            {isKh ? 'កាលបរិច្ឆេទកំណត់៖ ថ្ងៃទី ០៥ នៃខែ' : 'Due date: 5th of every month'}
-          </div>
-        </Card>
+        <MetricCard
+          label={isKh ? 'អត្រាប្រមូលប្រាក់' : 'Collection Rate'}
+          value={`${stats.collectionRate}%`}
+          sub={
+            isKh
+              ? `កាលបរិច្ឆេទកំណត់៖ ថ្ងៃទី ${property?.billing_day ?? 1} នៃខែ`
+              : `Due date: the ${property?.billing_day ?? 1}${property?.billing_day === 1 ? 'st' : 'th'} of every month`
+          }
+          icon={Clock}
+          iconClassName="bg-muted text-muted-foreground"
+        />
       </div>
 
       <PaywayAlertsPanel />
@@ -584,6 +686,7 @@ Thank you!`;
             { id: 'Paid', label: t.paid },
             { id: 'Partial', label: isKh ? 'បង់ខ្លះ' : 'Partial' },
             { id: 'Pending', label: t.pending },
+            { id: 'Overdue', label: isKh ? 'ហួសកំណត់' : 'Overdue' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -625,7 +728,7 @@ Thank you!`;
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm border-collapse">
               <thead>
-                <tr className="bg-muted/40 border-b border-border/60 text-xs font-semibold text-muted-foreground">
+                <tr className="border-b border-border/60 bg-muted/30 text-micro uppercase tracking-wider text-muted-foreground">
                   <th className="py-3 px-4">{t.meters_col_room_tenant}</th>
                   <th className="py-3 px-4">{t.dash_rev_room_rent}</th>
                   <th className="py-3 px-4">{t.dash_rev_electricity}</th>
@@ -647,34 +750,44 @@ Thank you!`;
                         </span>
                         <div>
                           <p className="font-semibold text-foreground text-xs leading-snug">{inv.tenantName}</p>
-                          <p className="text-[11px] text-muted-foreground font-mono">{inv.tenantPhone}</p>
+                          <p className="text-xs text-muted-foreground font-mono">{inv.tenantPhone}</p>
                         </div>
                       </div>
                     </td>
                     <td className="py-3.5 px-4 font-mono text-xs font-medium">${inv.rentAmount.toFixed(2)}</td>
                     <td className="py-3.5 px-4 font-mono text-xs text-muted-foreground">
-                      ${inv.electricityCost.toFixed(2)} <span className="text-[10px]">({inv.electricityKwh}k)</span>
+                      ${inv.electricityCost.toFixed(2)} <span className="text-xs">({inv.electricityKwh}k)</span>
                     </td>
                     <td className="py-3.5 px-4 font-mono text-xs text-muted-foreground">
-                      ${inv.waterCost.toFixed(2)} <span className="text-[10px]">({inv.waterM3}m³)</span>
+                      ${inv.waterCost.toFixed(2)} <span className="text-xs">({inv.waterM3}m³)</span>
                     </td>
                     <td className="py-3.5 px-4 font-mono text-xs text-muted-foreground">${inv.garbageCost.toFixed(2)}</td>
                     <td className="py-3.5 px-4 text-right">
                       <div className="font-mono font-bold text-foreground text-xs">${inv.totalUsd.toFixed(2)}</div>
-                      <div className="font-mono text-[10px] text-muted-foreground">{inv.totalKhr.toLocaleString()} ៛</div>
+                      <div className="font-mono text-xs text-muted-foreground">{inv.totalKhr.toLocaleString()} ៛</div>
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       <div className="font-mono text-xs">
                         <span className="text-emerald-600 font-bold">${inv.paidAmountUsd.toFixed(2)}</span>
                         {inv.balanceUsd > 0 && (
-                          <span className="text-rose-500 block text-[10px]">ខ្វះ: ${inv.balanceUsd.toFixed(2)}</span>
+                          <span className="text-rose-500 block text-xs">ខ្វះ: ${inv.balanceUsd.toFixed(2)}</span>
+                        )}
+                        {!!inv.daysPastDue && inv.balanceUsd > 0 && (
+                          <span className="text-rose-500/80 block text-[10px] font-sans">
+                            {inv.daysPastDue} {isKh ? 'ថ្ងៃយឺត' : 'days late'}
+                          </span>
+                        )}
+                        {!!inv.receiptNumber && (
+                          <span className="text-muted-foreground block text-[10px] font-sans">
+                            {inv.receiptNumber}
+                          </span>
                         )}
                       </div>
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       <Badge
                         className={cn(
-                          "text-[10px] font-medium border-none",
+                          "text-xs font-medium border-none",
                           inv.status === 'Paid'
                             ? "bg-emerald-500/10 text-emerald-600"
                             : inv.status === 'Partial'
@@ -682,7 +795,13 @@ Thank you!`;
                             : "bg-rose-500/10 text-rose-600"
                         )}
                       >
-                        {inv.status === 'Paid' ? `✓ ${t.paid}` : inv.status === 'Partial' ? (isKh ? 'បង់ខ្លះ' : 'Partial') : t.pending}
+                        {inv.status === 'Paid'
+                          ? `✓ ${t.paid}`
+                          : inv.status === 'Partial'
+                            ? (isKh ? 'បង់ខ្លះ' : 'Partial')
+                            : inv.status === 'Overdue'
+                              ? (isKh ? 'ហួសកំណត់' : 'Overdue')
+                              : t.pending}
                       </Badge>
                     </td>
                     <td className="py-3.5 px-4 text-right">
@@ -690,7 +809,7 @@ Thank you!`;
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-8 px-2.5 rounded-lg text-xs font-medium border-border/80 gap-1 hover:bg-muted"
+                          className="h-9 px-2.5 rounded-lg text-xs font-medium border-border/80 gap-1 hover:bg-muted"
                           onClick={() => setSelectedInvoice(inv)}
                         >
                           <QrCode className="size-3.5 text-primary" />
@@ -699,7 +818,7 @@ Thank you!`;
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-8 px-2.5 rounded-lg text-xs font-medium border-border/80 gap-1 hover:bg-muted"
+                          className="h-9 px-2.5 rounded-lg text-xs font-medium border-border/80 gap-1 hover:bg-muted"
                           onClick={() => setReceiptModalInvoice(inv)}
                           title={isKh ? 'មើលបង្កាន់ដៃទទួលប្រាក់' : 'View Payment Receipt'}
                         >
@@ -710,7 +829,7 @@ Thank you!`;
                           size="sm"
                           variant={inv.status === 'Paid' ? 'ghost' : 'default'}
                           className={cn(
-                            "h-8 px-2.5 rounded-lg text-xs font-medium",
+                            "h-9 px-2.5 rounded-lg text-xs font-medium",
                             inv.status === 'Paid'
                               ? "text-muted-foreground hover:bg-muted"
                               : "bg-emerald-600 hover:bg-emerald-700 text-white"
@@ -765,7 +884,7 @@ Thank you!`;
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-foreground flex items-center justify-between">
                   <span>{isKh ? 'ចំនួនប្រាក់បង់ជាក់ស្ដែង (Amount Paid USD):' : 'Actual Payment (USD):'}</span>
-                  <span className="text-[11px] text-muted-foreground font-mono">
+                  <span className="text-xs text-muted-foreground font-mono">
                     ~ {Math.round((parseFloat(paymentAmountUsd) || 0) * exchangeRate).toLocaleString()} ៛
                   </span>
                 </label>
@@ -784,7 +903,7 @@ Thank you!`;
                   />
                 </div>
                 {parseFloat(paymentAmountUsd) < paymentModalInvoice.balanceUsd && parseFloat(paymentAmountUsd) > 0 && (
-                  <p className="text-[11px] text-amber-600 font-mono">
+                  <p className="text-xs text-amber-600 font-mono">
                     ⚠️ {isKh ? `បង់ខ្លះ៖ នៅខ្វះ $${Math.max(0, paymentModalInvoice.balanceUsd - parseFloat(paymentAmountUsd)).toFixed(2)}` : `Partial payment: Remaining balance is $${Math.max(0, paymentModalInvoice.balanceUsd - parseFloat(paymentAmountUsd)).toFixed(2)}`}
                   </p>
                 )}
@@ -904,7 +1023,7 @@ Thank you!`;
                   <span className="text-foreground">{isKh ? 'សរុបត្រូវបង់ (Total Due):' : 'Total Due:'}</span>
                   <div className="text-right">
                     <span className="font-mono text-primary">${selectedInvoice.totalUsd.toFixed(2)}</span>
-                    <span className="block text-[11px] font-normal text-muted-foreground font-mono">
+                    <span className="block text-xs font-normal text-muted-foreground font-mono">
                       ~ {selectedInvoice.totalKhr.toLocaleString()} ៛
                     </span>
                   </div>
@@ -923,7 +1042,7 @@ Thank you!`;
                 <div className="mx-auto size-44 bg-white p-3 rounded-2xl border border-border shadow-xs flex items-center justify-center">
                   <div className="relative size-full flex flex-col items-center justify-center border border-dashed border-gray-300 rounded-xl bg-gray-50/50 p-2">
                     <QrCode className="size-28 text-slate-800" strokeWidth={1.5} />
-                    <span className="text-[10px] font-bold tracking-widest text-[#D91B24] uppercase mt-1">
+                    <span className="text-micro font-bold tracking-widest text-[#D91B24] uppercase mt-1">
                       ABA PAY
                     </span>
                   </div>
@@ -1011,8 +1130,8 @@ Thank you!`;
                   <Badge variant="outline" className="font-mono text-xs font-bold text-emerald-600 bg-emerald-500/10 border-emerald-500/20">
                     {receiptModalInvoice.status === 'Paid' ? 'PAID / បានទូទាត់រួច' : 'PARTIAL / បង់ខ្លះ'}
                   </Badge>
-                  <p className="text-[10px] text-muted-foreground font-mono mt-1">
-                    REC-{receiptModalInvoice.billingMonth.replace(/\D/g, '')}-{receiptModalInvoice.room}
+                  <p className="text-xs text-muted-foreground font-mono mt-1">
+                    {receiptModalInvoice.receiptNumber ?? '—'}
                   </p>
                 </div>
               </div>
@@ -1020,21 +1139,21 @@ Thank you!`;
               {/* Receipt Metadata */}
               <div className="grid grid-cols-2 gap-3 text-xs bg-muted/30 p-3.5 rounded-xl border border-border/60">
                 <div>
-                  <span className="text-muted-foreground block text-[11px]">{isKh ? 'ឈ្មោះអ្នកជួល (Resident):' : 'Resident Name:'}</span>
+                  <span className="text-muted-foreground block text-xs">{isKh ? 'ឈ្មោះអ្នកជួល (Resident):' : 'Resident Name:'}</span>
                   <span className="font-bold text-foreground">{receiptModalInvoice.tenantName}</span>
-                  <span className="text-muted-foreground font-mono block text-[11px]">{receiptModalInvoice.tenantPhone}</span>
+                  <span className="text-muted-foreground font-mono block text-xs">{receiptModalInvoice.tenantPhone}</span>
                 </div>
                 <div className="text-right">
-                  <span className="text-muted-foreground block text-[11px]">{isKh ? 'កាលបរិច្ឆេទ & ខែ:' : 'Month & Date:'}</span>
+                  <span className="text-muted-foreground block text-xs">{isKh ? 'កាលបរិច្ឆេទ & ខែ:' : 'Month & Date:'}</span>
                   <span className="font-bold text-foreground font-mono">{receiptModalInvoice.billingMonth}</span>
-                  <span className="text-muted-foreground block text-[11px]">{receiptModalInvoice.paidDate ?? '—'}</span>
+                  <span className="text-muted-foreground block text-xs">{receiptModalInvoice.paidDate ?? '—'}</span>
                 </div>
               </div>
 
               {/* Itemized Table */}
               <div className="border border-border/60 rounded-xl overflow-hidden text-xs">
                 <table className="w-full text-left">
-                  <thead className="bg-muted/50 border-b border-border/60 text-[11px] text-muted-foreground font-semibold">
+                  <thead className="bg-muted/50 border-b border-border/60 text-xs text-muted-foreground font-semibold">
                     <tr>
                       <th className="py-2.5 px-3">{isKh ? 'បរិយាយសេវា' : 'Description'}</th>
                       <th className="py-2.5 px-3 text-center">{isKh ? 'បរិមាណ' : 'Qty'}</th>
@@ -1090,15 +1209,60 @@ Thank you!`;
                 </table>
               </div>
 
+              {/* Payment ledger: every payment, with the receipt it produced */}
+              {receiptPayments.length > 0 && (
+                <div className="border border-border/60 rounded-xl overflow-hidden">
+                  <div className="px-3 py-2 bg-muted/40 border-b border-border/60 text-xs font-semibold text-foreground">
+                    {isKh ? 'ប្រវត្តិការទូទាត់' : 'Payment history'}
+                  </div>
+                  <table className="w-full text-left text-xs">
+                    <thead className="text-[10px] uppercase tracking-wider text-muted-foreground bg-muted/20">
+                      <tr>
+                        <th className="py-1.5 px-3">{isKh ? 'បង្កាន់ដៃ' : 'Receipt'}</th>
+                        <th className="py-1.5 px-3">{isKh ? 'កាលបរិច្ឆេទ' : 'Date'}</th>
+                        <th className="py-1.5 px-3">{isKh ? 'វិធី' : 'Method'}</th>
+                        <th className="py-1.5 px-3 text-right">{isKh ? 'ទឹកប្រាក់' : 'Amount'}</th>
+                        <th className="py-1.5 px-3 text-right">{''}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/40 font-mono">
+                      {receiptPayments.map((payment) => (
+                        <tr key={payment.id} className={cn(payment.voided_at && 'opacity-50 line-through')}>
+                          <td className="py-1.5 px-3">{payment.receipt_number}</td>
+                          <td className="py-1.5 px-3">
+                            {new Date(payment.received_at).toLocaleDateString('en-GB')}
+                          </td>
+                          <td className="py-1.5 px-3 font-sans text-muted-foreground">{payment.method}</td>
+                          <td className="py-1.5 px-3 text-right">
+                            ${Number(payment.amount_usd).toFixed(2)}
+                          </td>
+                          <td className="py-1.5 px-3 text-right">
+                            {!payment.voided_at && (
+                              <button
+                                type="button"
+                                onClick={() => handleVoidPayment(payment.id, payment.receipt_number)}
+                                className="text-[10px] font-sans font-medium text-rose-500 hover:underline cursor-pointer"
+                              >
+                                {isKh ? 'បោះបង់' : 'Void'}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
               {/* Landlord Payment Info & Verification Note */}
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground p-3 rounded-xl border border-border/60 bg-background">
+              <div className="flex items-center justify-between text-xs text-muted-foreground p-3 rounded-xl border border-border/60 bg-background">
                 <div>
-                  <span className="font-semibold text-foreground">{isKh ? 'វិធីទូទាត់ប្រាក់៖' : 'Payment Method:'}</span> {receiptModalInvoice.paidAmountUsd > 0 ? 'ABA KHQR (Confirmed)' : 'Pending'}
-                  <div className="font-mono text-[10px]">ABA: {abaAccountName} ({abaAccountNumber})</div>
+                  <span className="font-semibold text-foreground">{isKh ? 'វិធីទូទាត់ប្រាក់៖' : 'Payment Method:'}</span> {receiptPayments.find((p) => !p.voided_at)?.method ?? (receiptModalInvoice.paidAmountUsd > 0 ? 'Recorded' : 'Pending')}
+                  <div className="font-mono text-xs">ABA: {abaAccountName} ({abaAccountNumber})</div>
                 </div>
                 <div className="text-right">
                   <span className="font-semibold text-foreground">{isKh ? 'ហត្ថលេខាម្ចាស់ផ្ទះ' : 'Landlord Signature'}</span>
-                  <div className="text-[10px] text-emerald-600 font-bold">✓ {abaAccountName || '—'} (Confirmed)</div>
+                  <div className="text-xs text-emerald-600 font-bold">✓ {abaAccountName || '—'} (Confirmed)</div>
                 </div>
               </div>
 
@@ -1157,28 +1321,28 @@ Thank you!`;
           {/* Quick Metrics & Progress */}
           <div className="grid grid-cols-3 gap-3 py-2.5">
             <div className="p-3 rounded-xl bg-muted/30 border border-border/70">
-              <span className="text-[10px] text-muted-foreground uppercase font-semibold block">{isKh ? 'ចំនួនបន្ទប់នៅខ្វះ' : 'Pending Units'}</span>
+              <span className="text-micro text-muted-foreground uppercase font-semibold block">{isKh ? 'ចំនួនបន្ទប់នៅខ្វះ' : 'Pending Units'}</span>
               <div className="text-base font-bold font-mono text-foreground mt-0.5">
                 {pendingInvoices.length} <span className="text-xs text-muted-foreground font-normal">/ {invoices.length}</span>
               </div>
             </div>
 
             <div className="p-3 rounded-xl bg-muted/30 border border-border/70">
-              <span className="text-[10px] text-muted-foreground uppercase font-semibold block">{isKh ? 'ទឹកប្រាក់នៅសល់សរុប' : 'Total Outstanding'}</span>
+              <span className="text-micro text-muted-foreground uppercase font-semibold block">{isKh ? 'ទឹកប្រាក់នៅសល់សរុប' : 'Total Outstanding'}</span>
               <div className="text-base font-bold font-mono text-rose-600 dark:text-rose-400 mt-0.5">
                 ${totalPendingUsd.toFixed(2)}
               </div>
-              <div className="text-[10px] text-muted-foreground font-mono">
+              <div className="text-xs text-muted-foreground font-mono">
                 ≈ {Math.round(totalPendingUsd * exchangeRate).toLocaleString()} ៛
               </div>
             </div>
 
             <div className="p-3 rounded-xl bg-muted/30 border border-border/70">
-              <span className="text-[10px] text-muted-foreground uppercase font-semibold block">{isKh ? 'វឌ្ឍនភាពផ្ញើរំលឹក' : 'Reminders Sent'}</span>
+              <span className="text-micro text-muted-foreground uppercase font-semibold block">{isKh ? 'វឌ្ឍនភាពផ្ញើរំលឹក' : 'Reminders Sent'}</span>
               <div className="text-base font-bold font-mono text-foreground mt-0.5">
                 {sentCount} / {pendingInvoices.length}
               </div>
-              <div className="text-[10px] text-muted-foreground font-mono">
+              <div className="text-xs text-muted-foreground font-mono">
                 {pendingInvoices.length > 0 ? Math.round((sentCount / pendingInvoices.length) * 100) : 100}% {isKh ? 'រួចរាល់' : 'Done'}
               </div>
             </div>
@@ -1191,7 +1355,7 @@ Thank you!`;
                 <Users className="size-3.5 text-primary" />
                 <span>{isKh ? 'សារសេចក្តីជូនដំណឹងរួម (សម្រាប់ផុសក្នុង Group Telegram)' : 'Master Announcement (For Property Group)'}</span>
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {isKh ? 'ចម្លងសារសរុបបន្ទប់ជំពាក់ទាំងអស់ និងលេខគណនី ABA KHQR តែមួយចុច' : 'Copy combined list of pending rooms and ABA payment details in one click.'}
               </p>
             </div>
@@ -1200,7 +1364,7 @@ Thank you!`;
               size="sm"
               variant="outline"
               onClick={handleCopyMasterReminder}
-              className="h-8.5 px-3 rounded-lg border-border hover:bg-muted text-foreground text-xs font-medium gap-1.5 cursor-pointer shrink-0"
+              className="h-9 px-3 rounded-lg border-border hover:bg-muted text-foreground text-xs font-medium gap-1.5 cursor-pointer shrink-0"
             >
               {copiedMasterText ? (
                 <>
@@ -1249,13 +1413,13 @@ Thank you!`;
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-xs text-foreground">{inv.tenantName}</span>
                           {isSent && (
-                            <Badge className="bg-emerald-500/15 text-emerald-600 border-none text-[9px] px-1.5 py-0 flex items-center gap-0.5">
+                            <Badge className="bg-emerald-500/15 text-emerald-600 border-none text-micro px-1.5 py-0 flex items-center gap-0.5">
                               <Check className="size-2.5" />
                               <span>{isKh ? 'បានរំលឹក' : 'Sent'}</span>
                             </Badge>
                           )}
                         </div>
-                        <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5 font-mono">
+                        <div className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5 font-mono">
                           <span>{inv.tenantPhone}</span>
                           <span>•</span>
                           <span>បន្ទប់: ${inv.rentAmount}</span>
@@ -1273,7 +1437,7 @@ Thank you!`;
                         <div className="text-xs font-bold font-mono text-rose-600">
                           ${inv.balanceUsd.toFixed(2)}
                         </div>
-                        <div className="text-[10px] text-muted-foreground font-mono">
+                        <div className="text-xs text-muted-foreground font-mono">
                           ≈ {inv.balanceKhr.toLocaleString()} ៛
                         </div>
                       </div>
@@ -1291,7 +1455,7 @@ Thank you!`;
                           <Button
                             size="sm"
                             className={cn(
-                              "h-8 px-2.5 rounded-lg text-xs font-semibold gap-1 cursor-pointer",
+                              "h-9 px-2.5 rounded-lg text-xs font-semibold gap-1 cursor-pointer",
                               isSent
                                 ? "bg-muted text-muted-foreground hover:bg-muted/80"
                                 : "bg-primary hover:bg-primary/90 text-primary-foreground shadow-2xs"
@@ -1307,7 +1471,7 @@ Thank you!`;
                           variant="outline"
                           size="sm"
                           onClick={() => handleCopySingleReminder(inv)}
-                          className="h-8 px-2 rounded-lg text-xs border-border hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+                          className="h-9 px-2 rounded-lg text-xs border-border hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
                           title={isKh ? 'ចម្លងសារបន្ទប់នេះ' : 'Copy message'}
                         >
                           {copiedSingleRoom === inv.id ? (
@@ -1325,7 +1489,7 @@ Thank you!`;
                             setBatchBroadcastOpen(false);
                             openPaymentModal(inv);
                           }}
-                          className="h-8 px-2 rounded-lg text-xs text-emerald-600 hover:bg-emerald-500/10 cursor-pointer"
+                          className="h-9 px-2 rounded-lg text-xs text-emerald-600 hover:bg-emerald-500/10 cursor-pointer"
                           title={isKh ? 'កត់ត្រាបង់លុយភ្លាមៗ' : 'Record payment'}
                         >
                           <FileCheck2 className="size-3.5" />
@@ -1349,7 +1513,7 @@ Thank you!`;
               variant="outline"
               size="sm"
               onClick={() => setBatchBroadcastOpen(false)}
-              className="h-8 px-3 rounded-lg text-xs cursor-pointer"
+              className="h-9 px-3 rounded-lg text-xs cursor-pointer"
             >
               {isKh ? 'បិទផ្ទាំង' : 'Close'}
             </Button>

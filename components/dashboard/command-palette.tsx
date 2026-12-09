@@ -324,7 +324,7 @@ export function CommandPalette({ open, onOpenChange, role = 'admin' }: CommandPa
               <X className="size-3.5" />
             </button>
           ) : null}
-          <Badge variant="outline" className="text-[10px] font-mono px-1.5 py-0.5 text-muted-foreground hidden sm:inline-flex">
+          <Badge variant="outline" className="text-xs font-mono px-1.5 py-0.5 text-muted-foreground hidden sm:inline-flex">
             ESC
           </Badge>
         </div>
@@ -348,7 +348,7 @@ export function CommandPalette({ open, onOpenChange, role = 'admin' }: CommandPa
 
               return (
                 <div key={cat.key} className="space-y-1">
-                  <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">
+                  <div className="px-2.5 py-1 text-micro font-bold uppercase tracking-wider text-muted-foreground/70">
                     {isKh ? cat.labelKh : cat.labelEn}
                   </div>
                   {catItems.map((item) => {
@@ -383,7 +383,7 @@ export function CommandPalette({ open, onOpenChange, role = 'admin' }: CommandPa
                               {isKh ? item.titleKh : item.titleEn}
                             </div>
                             <div className={cn(
-                              "text-[11px] truncate mt-0.5",
+                              "text-xs truncate mt-0.5",
                               isSelected ? "text-white/80" : "text-muted-foreground"
                             )}>
                               {isKh ? item.subtitleKh : item.subtitleEn}
@@ -394,7 +394,7 @@ export function CommandPalette({ open, onOpenChange, role = 'admin' }: CommandPa
                         <div className="flex items-center gap-2 shrink-0 ml-3">
                           {item.badge && (
                             <span className={cn(
-                              "text-[10px] font-semibold px-2 py-0.5 rounded-md",
+                              "text-xs font-semibold px-2 py-0.5 rounded-md",
                               isSelected 
                                 ? "bg-white/20 text-white" 
                                 : item.badgeColor === 'emerald'
@@ -422,20 +422,20 @@ export function CommandPalette({ open, onOpenChange, role = 'admin' }: CommandPa
         </div>
 
         {/* Footer shortcuts */}
-        <div className="px-4 py-2 border-t border-border bg-muted/30 flex items-center justify-between text-[11px] text-muted-foreground">
+        <div className="px-4 py-2 border-t border-border bg-muted/30 flex items-center justify-between text-xs text-muted-foreground">
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1">
-              <kbd className="px-1 rounded bg-background border border-border text-[9px] font-mono">↑</kbd>
-              <kbd className="px-1 rounded bg-background border border-border text-[9px] font-mono">↓</kbd>
+              <kbd className="px-1 rounded bg-background border border-border text-micro font-mono">↑</kbd>
+              <kbd className="px-1 rounded bg-background border border-border text-micro font-mono">↓</kbd>
               <span>{isKh ? 'ជ្រើសរើស' : 'Navigate'}</span>
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="px-1 rounded bg-background border border-border text-[9px] font-mono">↵</kbd>
+              <kbd className="px-1 rounded bg-background border border-border text-micro font-mono">↵</kbd>
               <span>{isKh ? 'បើក' : 'Select'}</span>
             </span>
           </div>
-          <span className="text-[10px]">
-            Dormify Quick Search
+          <span className="text-xs">
+            BONTOB Quick Search
           </span>
         </div>
       </DialogContent>

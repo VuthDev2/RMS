@@ -20,6 +20,7 @@ export default async function NormalDashboard() {
       initialSummary = await getDashboardSummary({
         property: landlord.property,
         landlordId: landlord.landlordId,
+        isOwner: landlord.modules === null,
         month,
       });
     }

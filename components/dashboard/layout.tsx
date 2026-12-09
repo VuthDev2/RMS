@@ -89,6 +89,14 @@ export function DashboardLayout({ children, role, tier = 'normal' }: DashboardLa
 
   return (
     <div className="dashboard-shell relative flex h-dvh min-h-0 overflow-hidden bg-background selection:bg-primary/10">
+      {/* Keyboard users land here first, so they can jump past the navigation
+          instead of tabbing through every sidebar link on each page. */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg"
+      >
+        Skip to content
+      </a>
       <div className="relative z-10 flex h-full w-full min-w-0">
         <Sidebar
           role={role}
@@ -105,7 +113,7 @@ export function DashboardLayout({ children, role, tier = 'normal' }: DashboardLa
             onToggleSidebar={toggleSidebar}
             onOpenMobileNav={() => setMobileNavOpen(true)}
           />
-          <main className="relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+          <main id="main-content" tabIndex={-1} className="relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain focus-visible:outline-none">
             <div className="w-full px-4 sm:px-6 lg:px-8 py-6">
               {children}
             </div>

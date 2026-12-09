@@ -1,18 +1,28 @@
 'use client';
 
-import { Search, Filter, Grid3x3, List, Download, ChevronLeft, ChevronRight, Users, Mail, Phone, AlertCircle, CheckCircle2, Edit2, Trash2, MoreHorizontal, Activity, UserPlus } from 'lucide-react';
+import { Search, Filter, Grid3x3, List, Download, ChevronLeft, ChevronRight, Users, Mail, Phone, AlertCircle, CheckCircle2, Edit2, Trash2, MoreHorizontal, Activity, UserPlus, Wallet, Plus, X, Printer } from 'lucide-react';
 import React, { useState, useMemo, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { MetricCard } from './metric-card';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useModal } from '@/contexts/modal-context';
+import { toast } from 'sonner';
 import { ResidentFormContent, FinanceContent } from '@/components/modals/modal-contents';
 import { useLanguage } from '@/contexts/language-context';
 import { LoadingStatus } from '@/components/system/loading-status';
+import { printReport } from '@/lib/billing/print-report';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -81,6 +91,15 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
   const [currentPage, setCurrentPage] = useState(1);
 
+  // Move-out settlement
+  const [settlementTenant, setSettlementTenant] = useState<{ id: string; name: string } | null>(null);
+  const [settlement, setSettlement] = useState<any>(null);
+  const [settlementLoading, setSettlementLoading] = useState(false);
+  const [deductions, setDeductions] = useState<{ label: string; amountUsd: string }[]>([]);
+  const [moveOutDate, setMoveOutDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [submittingSettlement, setSubmittingSettlement] = useState(false);
+  const [statement, setStatement] = useState<any>(null);
+
   const fetchResidents = () => {
     setLoading(true);
     fetch('/api/residents')
@@ -110,16 +129,93 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
   };
 
   const handleMoveOut = async (tenantId: string, name: string) => {
-    if (!confirm(`តើអ្នកពិតជាចង់បញ្ចប់កិច្ចសន្យា និងរើចេញសម្រាប់ ${name} មែនទេ? បន្ទប់នឹងត្រូវដាក់ជាទំនេរដោយស្វ័យប្រវត្តិ។`)) return;
+    setSettlementTenant({ id: tenantId, name });
+    setSettlement(null);
+    setStatement(null);
+    setDeductions([]);
+    setMoveOutDate(new Date().toISOString().slice(0, 10));
+    setSettlementLoading(true);
     try {
-      const res = await fetch(`/api/residents/${tenantId}`, { method: 'DELETE' });
-      if (res.ok) {
-        fetchResidents();
-        window.dispatchEvent(new Event('room-updated'));
+      const res = await fetch(`/api/residents/${tenantId}/settlement`);
+      const data = await res.json();
+      if (data.success) {
+        setSettlement(data.settlement);
+      } else {
+        toast.error(data.error || (isKh ? 'មិនអាចទាញយកទិន្នន័យបានទេ' : 'Could not load the settlement'));
+        setSettlementTenant(null);
       }
     } catch (err) {
       console.error(err);
+      setSettlementTenant(null);
+    } finally {
+      setSettlementLoading(false);
     }
+  };
+
+  const deductionsTotal = deductions.reduce(
+    (sum, d) => sum + (parseFloat(d.amountUsd) || 0),
+    0
+  );
+  const depositHeld = Number(settlement?.depositHeldUsd) || 0;
+  const outstanding = Number(settlement?.outstandingUsd) || 0;
+  const appliedToArrears = Math.min(depositHeld, outstanding);
+  const refundPreview = Math.max(0, depositHeld - appliedToArrears - deductionsTotal);
+
+  const submitMoveOut = async () => {
+    if (!settlementTenant) return;
+    setSubmittingSettlement(true);
+    try {
+      const res = await fetch(`/api/residents/${settlementTenant.id}/move-out`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          moveOutDate,
+          deductions: deductions
+            .filter((d) => (parseFloat(d.amountUsd) || 0) > 0)
+            .map((d) => ({ label: d.label, amountUsd: parseFloat(d.amountUsd) || 0 })),
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setStatement(data.statement);
+        fetchResidents();
+        window.dispatchEvent(new Event('room-updated'));
+        window.dispatchEvent(new Event('invoice-updated'));
+        toast.success(data.message);
+      } else {
+        toast.error(data.error || (isKh ? 'មិនអាចរើចេញបានទេ' : 'Could not complete the checkout'));
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setSubmittingSettlement(false);
+    }
+  };
+
+  const printStatement = () => {
+    if (!statement) return;
+    printReport({
+      title: isKh ? 'របាយការណ៍បញ្ចប់កិច្ចសន្យា' : 'Move-out Settlement Statement',
+      subtitle: `${statement.tenantName} · ${isKh ? 'បន្ទប់' : 'Room'} ${statement.roomNumber} · ${statement.moveOutDate}`,
+      columns: [
+        isKh ? 'បរិយាយ' : 'Description',
+        isKh ? 'ទឹកប្រាក់ ($)' : 'Amount (USD)',
+      ],
+      rows: [
+        [isKh ? 'ប្រាក់កក់ដែលកាន់កាប់' : 'Deposit held', statement.depositHeldUsd.toFixed(2)],
+        [isKh ? 'កាត់សងប្រាក់ជំពាក់' : 'Applied to arrears', `-${statement.appliedToArrearsUsd.toFixed(2)}`],
+        ...statement.deductions.map((d: any) => [d.label, `-${Number(d.amountUsd).toFixed(2)}`]),
+        [isKh ? 'ប្រាក់ត្រូវសងវិញ' : 'Refunded to tenant', statement.refundUsd.toFixed(2)],
+      ],
+      summary: [
+        { label: isKh ? 'ប្រាក់កក់សរុប' : 'Deposit held', value: `$${statement.depositHeldUsd.toFixed(2)}` },
+        { label: isKh ? 'ប្រាក់សងវិញ' : 'Refund', value: `$${statement.refundUsd.toFixed(2)}` },
+        { label: isKh ? 'នៅជំពាក់' : 'Still owed', value: `$${statement.remainingArrearsUsd.toFixed(2)}` },
+      ],
+      note: isKh
+        ? 'ប្រាក់កក់ត្រូវបានកាត់សងប្រាក់ជំពាក់មុន បន្ទាប់មកកាត់តម្លៃខូចខាត និងសងប្រាក់នៅសល់វិញ។'
+        : 'The deposit settles arrears first, then documented deductions, and the remainder is refunded.',
+    });
   };
 
   useEffect(() => {
@@ -195,13 +291,13 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-border/40">
         <div className="space-y-1">
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">{t.tenants_title}</h1>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
-              <Users className="size-3.5" />
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">{t.tenants_title}</h1>
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+              <Users className="size-3 shrink-0 text-primary" aria-hidden />
               {t.nav_tenants}
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground">{t.tenants_subtitle}</p>
+          <p className="text-xs text-muted-foreground">{t.tenants_subtitle}</p>
         </div>
         <div className="flex items-center gap-3">
           <Button 
@@ -218,59 +314,47 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
         </div>
       </div>
 
-      {/* Stats Section: Clean 4-Column Minimalist */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <Card className="p-4 rounded-xl border border-border bg-card shadow-2xs space-y-1">
-          <div className="text-xs font-medium text-muted-foreground flex items-center justify-between">
-            <span>{t.tenants_kpi_total}</span>
-            <Users className="size-3.5 text-primary" />
-          </div>
-          <div className="text-2xl font-bold tracking-tight text-foreground">
-            {stats.total} <span className="text-xs font-normal text-muted-foreground">{language === 'kh' ? 'នាក់' : ''}</span>
-          </div>
-          <div className="text-xs text-muted-foreground">
-            {stats.active} {t.tenants_kpi_active}
-          </div>
-        </Card>
+      {/* Key metrics */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <MetricCard
+          label={t.tenants_kpi_total}
+          value={String(stats.total)}
+          unit={isKh ? 'នាក់' : undefined}
+          sub={`${stats.active} ${t.tenants_kpi_active}`}
+          icon={Users}
+          iconClassName="bg-primary/10 text-primary"
+        />
 
-        <Card className="p-4 rounded-xl border border-border bg-card shadow-2xs space-y-1">
-          <div className="text-xs font-medium text-muted-foreground flex items-center justify-between">
-            <span>{t.tenants_kpi_active}</span>
-            <CheckCircle2 className="size-3.5 text-emerald-600" />
-          </div>
-          <div className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
-            {stats.active} <span className="text-xs font-normal text-muted-foreground">{language === 'kh' ? 'នាក់' : ''}</span>
-          </div>
-          <div className="text-xs text-muted-foreground">
-            {stats.active} / {stats.total}
-          </div>
-        </Card>
+        <MetricCard
+          label={t.tenants_kpi_active}
+          value={String(stats.active)}
+          unit={isKh ? 'នាក់' : undefined}
+          sub={`${stats.active} / ${stats.total}`}
+          icon={CheckCircle2}
+          iconClassName="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+          valueClassName="text-emerald-700 dark:text-emerald-400"
+          progress={stats.total > 0 ? (stats.active / stats.total) * 100 : 0}
+          progressClassName="bg-emerald-500"
+        />
 
-        <Card className="p-4 rounded-xl border border-border bg-card shadow-2xs space-y-1">
-          <div className="text-xs font-medium text-muted-foreground flex items-center justify-between">
-            <span>{t.tenants_kpi_paid}</span>
-            <Activity className="size-3.5 text-primary" />
-          </div>
-          <div className="text-2xl font-bold tracking-tight text-foreground">
-            {stats.paidUp} <span className="text-xs font-normal text-muted-foreground">{language === 'kh' ? 'នាក់' : ''}</span>
-          </div>
-          <div className="text-xs text-muted-foreground">
-            {stats.paidUp} {t.paid}
-          </div>
-        </Card>
+        <MetricCard
+          label={t.tenants_kpi_paid}
+          value={String(stats.paidUp)}
+          unit={isKh ? 'នាក់' : undefined}
+          sub={`${stats.paidUp} ${t.paid}`}
+          icon={Activity}
+          iconClassName="bg-primary/10 text-primary"
+        />
 
-        <Card className="p-4 rounded-xl border border-border bg-card shadow-2xs space-y-1">
-          <div className="text-xs font-medium text-muted-foreground flex items-center justify-between">
-            <span>{t.tenants_kpi_pending}</span>
-            <AlertCircle className="size-3.5 text-rose-500" />
-          </div>
-          <div className="text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400">
-            {stats.pending + stats.overdue} <span className="text-xs font-normal text-muted-foreground">{language === 'kh' ? 'នាក់' : ''}</span>
-          </div>
-          <div className="text-xs text-muted-foreground">
-            {stats.pending + stats.overdue} {t.pending}
-          </div>
-        </Card>
+        <MetricCard
+          label={t.tenants_kpi_pending}
+          value={String(stats.pending + stats.overdue)}
+          unit={isKh ? 'នាក់' : undefined}
+          sub={`${stats.pending + stats.overdue} ${t.pending}`}
+          icon={AlertCircle}
+          iconClassName="bg-rose-500/10 text-rose-600 dark:text-rose-400"
+          valueClassName="text-rose-700 dark:text-rose-400"
+        />
       </div>
 
       {/* Control Bar: Modern & Functional */}
@@ -325,7 +409,7 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
               <select
                 value={selectedStatus}
                 onChange={(e) => { setSelectedStatus(e.target.value); setCurrentPage(1); }}
-                className="h-9 px-3 rounded-lg border border-border bg-background text-xs font-medium text-foreground cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary shadow-2xs"
+                className="h-9 px-3 rounded-lg border border-border bg-background text-xs font-medium text-foreground cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring shadow-2xs"
               >
                 <option value="all">{isKh ? 'គ្រប់ស្ថានភាព' : 'All Status'}</option>
                 {statuses.map(status => (
@@ -340,7 +424,7 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
               <select
                 value={selectedFloor}
                 onChange={(e) => { setSelectedFloor(e.target.value); setCurrentPage(1); }}
-                className="h-9 px-3 rounded-lg border border-border bg-background text-xs font-medium text-foreground cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary shadow-2xs"
+                className="h-9 px-3 rounded-lg border border-border bg-background text-xs font-medium text-foreground cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring shadow-2xs"
               >
                 <option value="all">{isKh ? 'គ្រប់ជាន់' : 'All Levels'}</option>
                 {floors.map(floor => (
@@ -389,7 +473,7 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
                   <h4 className="text-lg font-bold text-foreground">{t.no_results}</h4>
                   <p className="text-xs text-muted-foreground/60 max-w-sm">{t.no_residents_match}</p>
                 </div>
-                <Button variant="outline" size="sm" onClick={() => { setSearchTerm(''); setSelectedStatus('all'); setSelectedFloor('all'); }} className="rounded-xl px-6 font-bold text-[10px] uppercase tracking-wider">{t.reset_filters}</Button>
+                <Button variant="outline" size="sm" onClick={() => { setSearchTerm(''); setSelectedStatus('all'); setSelectedFloor('all'); }} className="rounded-xl px-6 font-bold text-micro uppercase tracking-wider">{t.reset_filters}</Button>
               </Card>
             </motion.div>
           ) : (
@@ -423,14 +507,14 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
                               <div className="space-y-0.5">
                                 <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors line-clamp-1">{resident.name}</h3>
                                 <div className="flex items-center gap-1.5">
-                                  <Badge variant="outline" className="text-[9px] h-4.5 font-bold border-muted-foreground/20 bg-muted/30 text-muted-foreground px-1.5 rounded-md">{resident.room}</Badge>
-                                  <span className="text-[9px] font-medium text-muted-foreground/50">Level {resident.floor}</span>
+                                  <Badge variant="outline" className="text-micro h-4.5 font-bold border-muted-foreground/20 bg-muted/30 text-muted-foreground px-1.5 rounded-md">{resident.room}</Badge>
+                                  <span className="text-micro font-medium text-muted-foreground/50">Level {resident.floor}</span>
                                 </div>
                               </div>
                             </div>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg hover:bg-muted transition-all">
+                                <Button variant="ghost" size="icon" className="h-9 w-8 rounded-lg hover:bg-muted transition-all">
                                   <MoreHorizontal className="w-4 h-4 text-muted-foreground/40" />
                                 </Button>
                               </DropdownMenuTrigger>
@@ -470,9 +554,9 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
 
                           <div className="space-y-3">
                             <div className="space-y-1">
-                              <p className="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-wider">ទំនាក់ទំនងបន្ទាន់</p>
+                              <p className="text-micro font-bold text-muted-foreground/60 uppercase tracking-wider">ទំនាក់ទំនងបន្ទាន់</p>
                               <p className="text-xs font-medium text-foreground line-clamp-1">{resident.emergencyContact || '—'}</p>
-                              <p className="text-[10px] text-muted-foreground/80 line-clamp-1">{resident.nationality || 'Cambodian'}</p>
+                              <p className="text-xs text-muted-foreground/80 line-clamp-1">{resident.nationality || 'Cambodian'}</p>
                             </div>
 
                             <div className="flex items-center gap-3 pt-1">
@@ -481,25 +565,25 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
                                     <TooltipTrigger asChild>
                                       <div className="flex items-center gap-2 text-muted-foreground/60 hover:text-primary transition-colors cursor-help">
                                         <Mail className="w-3.5 h-3.5" />
-                                        <span className="text-[10px] font-medium truncate max-w-[80px]">{resident.email || '—'}</span>
+                                        <span className="text-xs font-medium truncate max-w-[80px]">{resident.email || '—'}</span>
                                       </div>
                                     </TooltipTrigger>
-                                    <TooltipContent className="text-[10px]">{resident.email || '—'}</TooltipContent>
+                                    <TooltipContent className="text-xs">{resident.email || '—'}</TooltipContent>
                                   </Tooltip>
                                 </TooltipProvider>
                                 <div className="flex items-center gap-2 text-muted-foreground/60">
                                   <Phone className="w-3.5 h-3.5" />
-                                  <span className="text-[10px] font-medium">{resident.phone}</span>
+                                  <span className="text-xs font-medium">{resident.phone}</span>
                                 </div>
                             </div>
                           </div>
 
                           <div className="pt-4 border-t border-border/5 flex items-center justify-between">
-                            <Badge className={cn("text-[9px] font-bold uppercase tracking-wider border-none px-2.5 py-0.5 rounded-full", getStatusColor(resident.status))}>{resident.status}</Badge>
+                            <Badge className={cn("text-micro font-bold uppercase tracking-wider border-none px-2.5 py-0.5 rounded-full", getStatusColor(resident.status))}>{resident.status}</Badge>
                             <Button 
                               variant="ghost" 
                               size="sm" 
-                              className="h-8 px-3 rounded-lg text-[10px] font-bold gap-1.5 hover:bg-primary/5 hover:text-primary transition-all"
+                              className="h-9 px-3 rounded-lg text-xs font-bold gap-1.5 hover:bg-primary/5 hover:text-primary transition-all"
                               onClick={() => openModal({
                                 id: `manage-${resident.id}`,
                                 title: `Manage ${resident.name}`,
@@ -522,7 +606,7 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
                 <Card className="border border-border bg-card rounded-xl overflow-hidden shadow-2xs">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs">
-                      <thead className="bg-muted/40 border-b border-border text-muted-foreground font-semibold">
+                      <thead className="border-b border-border/60 bg-muted/30 text-micro uppercase tracking-wider text-muted-foreground">
                         <tr>
                           <th className="py-3 px-4 pl-5">{t.tenants_col_name}</th>
                           <th className="py-3 px-4">{t.tenants_col_room}</th>
@@ -544,7 +628,7 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
                                 </Avatar>
                                 <div className="min-w-0">
                                   <p className="font-semibold text-foreground text-xs leading-tight">{resident.name}</p>
-                                  <p className="text-[10px] text-muted-foreground mt-0.5">{resident.nationality || 'Cambodian'}</p>
+                                  <p className="text-xs text-muted-foreground mt-0.5">{resident.nationality || 'Cambodian'}</p>
                                 </div>
                               </div>
                             </td>
@@ -553,7 +637,7 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
                                 <span className="font-semibold text-foreground text-xs">
                                   {language === 'kh' ? `បន្ទប់ ${resident.room}` : `Room ${resident.room}`}
                                 </span>
-                                <p className="text-[10px] text-muted-foreground">
+                                <p className="text-xs text-muted-foreground">
                                   {language === 'kh' ? `ជាន់ទី ${resident.floor}` : `Floor ${resident.floor}`}
                                 </p>
                               </div>
@@ -567,14 +651,14 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
                                   {resident.phone}
                                 </a>
                                 {resident.emergencyContact && (
-                                  <p className="text-[10px] text-muted-foreground">
+                                  <p className="text-xs text-muted-foreground">
                                     {language === 'kh' ? 'សង្គ្រោះបន្ទាន់:' : 'Emergency:'} {resident.emergencyContact}
                                   </p>
                                 )}
                               </div>
                             </td>
                             <td className="py-3 px-4">
-                              <Badge className={cn("text-[10px] font-semibold border px-2 py-0.5 rounded-md", getStatusColor(resident.status))}>
+                              <Badge className={cn("text-xs font-semibold border px-2 py-0.5 rounded-md", getStatusColor(resident.status))}>
                                 {resident.status === 'Active' ? (language === 'kh' ? 'សកម្ម' : 'Active') : resident.status}
                               </Badge>
                             </td>
@@ -634,7 +718,7 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
       {/* Pagination: Compact & Clean */}
       {totalPages > 1 && (
         <div className="flex items-center justify-between py-4">
-          <p className="text-[10px] font-bold text-muted-foreground/40 uppercase tracking-wider">
+          <p className="text-micro font-bold text-muted-foreground/40 uppercase tracking-wider">
             Showing <span className="text-foreground">{(currentPage - 1) * ITEMS_PER_PAGE + 1}—{Math.min(currentPage * ITEMS_PER_PAGE, filteredResidents.length)}</span> of <span className="text-foreground">{filteredResidents.length}</span> residents
           </p>
           <div className="flex items-center gap-1.5">
@@ -678,6 +762,199 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
           </div>
         </div>
       )}
+
+      {/* Move-out settlement */}
+      <Dialog
+        open={!!settlementTenant}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSettlementTenant(null);
+            setStatement(null);
+          }
+        }}
+      >
+        <DialogContent className="max-w-lg p-6 rounded-2xl bg-card border-border shadow-2xl">
+          {settlementTenant && (
+            <div className="space-y-4">
+              <DialogHeader>
+                <DialogTitle className="text-base font-bold flex items-center gap-2">
+                  <Wallet className="size-4 text-primary" />
+                  {isKh ? 'បញ្ចប់កិច្ចសន្យា & ទូទាត់ប្រាក់កក់' : 'Move-out settlement'}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground">
+                  {settlementTenant.name}
+                  {settlement ? ` • ${isKh ? 'បន្ទប់' : 'Room'} ${settlement.roomNumber}` : ''}
+                </DialogDescription>
+              </DialogHeader>
+
+              {settlementLoading && (
+                <p className="text-xs text-muted-foreground py-6 text-center">
+                  {isKh ? 'កំពុងគណនា...' : 'Calculating…'}
+                </p>
+              )}
+
+              {!settlementLoading && settlement && !statement && (
+                <>
+                  <div className="rounded-xl border border-border/60 bg-muted/30 p-3.5 space-y-1.5 text-xs">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">{isKh ? 'ប្រាក់កក់កាន់កាប់' : 'Deposit held'}</span>
+                      <span className="font-mono font-semibold text-foreground">${depositHeld.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">{isKh ? 'ប្រាក់ជំពាក់មិនទាន់បង់' : 'Outstanding arrears'}</span>
+                      <span className="font-mono text-rose-500">${outstanding.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">{isKh ? 'កាត់សងប្រាក់ជំពាក់' : 'Applied to arrears'}</span>
+                      <span className="font-mono">-${appliedToArrears.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">{isKh ? 'កាត់តម្លៃខូចខាត' : 'Deductions'}</span>
+                      <span className="font-mono">-${deductionsTotal.toFixed(2)}</span>
+                    </div>
+                    <div className="border-t border-border/50 pt-1.5 flex justify-between font-bold">
+                      <span>{isKh ? 'ប្រាក់ត្រូវសងវិញ' : 'Refund to tenant'}</span>
+                      <span className="font-mono text-emerald-600">${refundPreview.toFixed(2)}</span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-foreground">
+                      {isKh ? 'កាលបរិច្ឆេទរើចេញ' : 'Move-out date'}
+                    </label>
+                    <Input
+                      type="date"
+                      value={moveOutDate}
+                      onChange={(e) => setMoveOutDate(e.target.value)}
+                      className="h-9 text-xs rounded-xl font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-foreground">
+                        {isKh ? 'ការកាត់ប្រាក់ (ខូចខាត/ជំពាក់)' : 'Deductions (damage, unpaid extras)'}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 rounded-lg text-xs gap-1"
+                        onClick={() => setDeductions((prev) => [...prev, { label: '', amountUsd: '' }])}
+                      >
+                        <Plus className="size-3" /> {isKh ? 'បន្ថែម' : 'Add'}
+                      </Button>
+                    </div>
+
+                    {deductions.length === 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        {isKh ? 'គ្មានការកាត់ប្រាក់ — ប្រាក់កក់ទាំងអស់ត្រូវសងវិញ។' : 'No deductions — the full deposit is refunded.'}
+                      </p>
+                    )}
+
+                    {deductions.map((deduction, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <Input
+                          value={deduction.label}
+                          onChange={(e) =>
+                            setDeductions((prev) =>
+                              prev.map((d, i) => (i === index ? { ...d, label: e.target.value } : d))
+                            )
+                          }
+                          placeholder={isKh ? 'មូលហេតុ (ទ្វារខូច...)' : 'Reason (broken door…)'}
+                          className="h-9 text-xs rounded-xl flex-1"
+                        />
+                        <Input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={deduction.amountUsd}
+                          onChange={(e) =>
+                            setDeductions((prev) =>
+                              prev.map((d, i) => (i === index ? { ...d, amountUsd: e.target.value } : d))
+                            )
+                          }
+                          placeholder="0.00"
+                          className="h-9 w-24 text-xs rounded-xl font-mono"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-9 w-8 text-muted-foreground hover:text-rose-500"
+                          onClick={() => setDeductions((prev) => prev.filter((_, i) => i !== index))}
+                        >
+                          <X className="size-3.5" />
+                        </Button>
+                      </div>
+                    ))}
+
+                    {deductionsTotal > depositHeld && (
+                      <p className="text-xs text-rose-500">
+                        {isKh ? 'ការកាត់ប្រាក់លើសពីប្រាក់កក់' : 'Deductions exceed the deposit held'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/40">
+                    <Button variant="outline" className="rounded-xl h-9 text-xs" onClick={() => setSettlementTenant(null)}>
+                      {isKh ? 'បោះបង់' : 'Cancel'}
+                    </Button>
+                    <Button
+                      className="rounded-xl h-9 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white"
+                      disabled={submittingSettlement || deductionsTotal > depositHeld}
+                      onClick={submitMoveOut}
+                    >
+                      {submittingSettlement
+                        ? (isKh ? 'កំពុងរើចេញ...' : 'Checking out…')
+                        : (isKh ? 'បញ្ជាក់ការរើចេញ' : 'Confirm checkout')}
+                    </Button>
+                  </div>
+                </>
+              )}
+
+              {statement && (
+                <>
+                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 space-y-1.5 text-xs">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">{isKh ? 'ប្រាក់កក់' : 'Deposit held'}</span>
+                      <span className="font-mono">${Number(statement.depositHeldUsd).toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">{isKh ? 'កាត់សងប្រាក់ជំពាក់' : 'Applied to arrears'}</span>
+                      <span className="font-mono">-${Number(statement.appliedToArrearsUsd).toFixed(2)}</span>
+                    </div>
+                    {statement.deductions.map((d: any, i: number) => (
+                      <div key={i} className="flex justify-between">
+                        <span className="text-muted-foreground">{d.label || (isKh ? 'ការកាត់ប្រាក់' : 'Deduction')}</span>
+                        <span className="font-mono">-${Number(d.amountUsd).toFixed(2)}</span>
+                      </div>
+                    ))}
+                    <div className="border-t border-emerald-500/20 pt-1.5 flex justify-between font-bold text-sm">
+                      <span>{isKh ? 'ប្រាក់សងវិញ' : 'Refunded'}</span>
+                      <span className="font-mono text-emerald-600">${Number(statement.refundUsd).toFixed(2)}</span>
+                    </div>
+                    {Number(statement.remainingArrearsUsd) > 0 && (
+                      <p className="text-xs text-rose-500 pt-1">
+                        {isKh ? 'នៅជំពាក់បន្ថែម' : 'Still owed after deposit'}: ${Number(statement.remainingArrearsUsd).toFixed(2)}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/40">
+                    <Button variant="outline" className="rounded-xl h-9 text-xs gap-1.5" onClick={printStatement}>
+                      <Printer className="size-3.5" /> {isKh ? 'បោះពុម្ព' : 'Print statement'}
+                    </Button>
+                    <Button className="rounded-xl h-9 text-xs font-semibold" onClick={() => setSettlementTenant(null)}>
+                      {isKh ? 'រួចរាល់' : 'Done'}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -4,20 +4,8 @@ import { Button } from '@/components/ui/button';
 
 export default function NotFound() {
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-6">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-[0.5]"
-        style={{
-          backgroundImage:
-            'linear-gradient(to right, var(--border) 1px, transparent 1px), linear-gradient(to bottom, var(--border) 1px, transparent 1px)',
-          backgroundSize: '76px 76px',
-          maskImage: 'radial-gradient(ellipse 60% 55% at 50% 45%, black 10%, transparent 85%)',
-          WebkitMaskImage: 'radial-gradient(ellipse 60% 55% at 50% 45%, black 10%, transparent 85%)',
-        }}
-      />
-
-      <div className="relative w-full max-w-md space-y-8 text-center">
+    <div className="flex min-h-screen items-center justify-center bg-background px-6">
+      <div className="w-full max-w-md space-y-8 text-center">
         <div className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-border bg-muted/40 text-muted-foreground">
           <Compass className="size-6" />
         </div>
@@ -36,13 +24,13 @@ export default function NotFound() {
         </div>
 
         <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <Button asChild className="gap-2 rounded-full px-5">
+          <Button asChild className="gap-2 rounded-lg px-5">
             <Link href="/">
               <ArrowLeft className="size-4" />
               Back home
             </Link>
           </Button>
-          <Button asChild variant="outline" className="rounded-full px-5">
+          <Button asChild variant="outline" className="rounded-lg px-5">
             <Link href="/dashboard">Go to dashboard</Link>
           </Button>
         </div>
