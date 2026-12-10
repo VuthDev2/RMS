@@ -1,0 +1,8 @@
+# Keep generated Next.js output out of GitHub's language breakdown.
+# `.next-verify/` was committed once by mistake: its prerendered `.html` pages
+# and `.rsc` payloads were counted as "HTML" and "RouterOS Script".
+.next-verify/** linguist-vendored
+.next/** linguist-vendored
+
+# `.rsc` here only ever means a React Server Component payload, not RouterOS.
+*.rsc linguist-detectable=false
