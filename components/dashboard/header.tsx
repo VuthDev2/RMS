@@ -283,7 +283,10 @@ export function Header({
             </a>
           )}
 
-          <LanguageToggle />
+          {/* Phones get the single-button toggle: the two-language pill eats
+              half the row next to search, notifications and the account menu. */}
+          <LanguageToggle variant="compact" className="sm:hidden" />
+          <LanguageToggle className="hidden sm:inline-flex" />
           <ThemeToggle />
 
           <Button

@@ -760,8 +760,11 @@ export function MaintenanceManagement() {
                         {isKh ? `បន្ទប់ ${cleanRoomNum}` : `Room ${cleanRoomNum}`}
                       </h3>
                       {ticket.tenant_name && (
-                        <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
-                          <User className="size-3 shrink-0 text-primary" /> {ticket.tenant_name}
+                        <p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                          <User className="size-3 shrink-0 text-primary" />
+                          {/* The ellipsis must live on the text itself: a flex
+                              container clips the text node without showing one. */}
+                          <span className="truncate">{ticket.tenant_name}</span>
                         </p>
                       )}
                     </div>

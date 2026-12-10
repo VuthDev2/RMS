@@ -34,7 +34,10 @@ export const Hero = () => {
   }, [isPlayingDemo]);
 
   return (
-    <section ref={containerRef} className="relative h-screen flex items-center justify-center overflow-hidden bg-black">
+    <section
+      ref={containerRef}
+      className="relative flex h-svh min-h-[560px] items-center justify-center overflow-hidden bg-black"
+    >
       <AnimatePresence>
         {isPlayingDemo && (
           <motion.div

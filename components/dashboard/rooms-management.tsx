@@ -975,7 +975,8 @@ Thank you!`;
             ${stats.totalBaseRentUsd.toFixed(2)}
           </div>
           <div className="text-xs font-mono text-muted-foreground">
-            {stats.totalBaseRentKhr.toLocaleString()} ៛ ({exchangeRate.toLocaleString('en-US')})
+            {stats.totalBaseRentKhr.toLocaleString()} ៛ ({language === 'kh' ? 'អត្រា' : 'rate'}{' '}
+            {exchangeRate.toLocaleString('en-US')})
           </div>
         </Card>
 
@@ -1010,8 +1011,9 @@ Thank you!`;
           <div className="text-xl font-semibold tracking-tight text-foreground font-mono">
             {stats.metersRecordedCount} <span className="text-xs font-normal text-muted-foreground">/ {stats.occupied} {t.unit}</span>
           </div>
-          <div className="text-xs text-muted-foreground font-mono">
-            ⚡ {stats.totalKwh} kWh · 💧 {stats.totalWater} m³
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground font-mono">
+            <span className="whitespace-nowrap">⚡ {stats.totalKwh} kWh</span>
+            <span className="whitespace-nowrap">💧 {stats.totalWater} m³</span>
           </div>
         </Card>
       </div>

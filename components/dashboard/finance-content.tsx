@@ -783,8 +783,12 @@ Thank you!`;
             </Button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm border-collapse">
+          <>
+          <div className="hidden overflow-x-auto xl:block">
+            {/* A nine-column ledger cannot be read on a phone: at 390px the
+                columns collapse and names, phone numbers and amounts stack
+                into vertical slivers. Small screens get cards instead. */}
+            <table className="w-full min-w-[920px] text-left text-sm border-collapse">
               <thead>
                 <tr className="border-b border-border/60 bg-muted/30 text-micro uppercase tracking-wider text-muted-foreground">
                   <th className="py-3 px-4">{t.meters_col_room_tenant}</th>
@@ -904,6 +908,110 @@ Thank you!`;
               </tbody>
             </table>
           </div>
+
+          <div className="divide-y divide-border/40 xl:hidden">
+            {filteredInvoices.map((inv) => (
+              <div key={inv.id} className="space-y-3 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 font-mono text-xs font-bold text-primary">
+                      {inv.room}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold leading-snug text-foreground">
+                        {inv.tenantName}
+                      </p>
+                      <p className="truncate font-mono text-[11px] text-muted-foreground">{inv.tenantPhone}</p>
+                    </div>
+                  </div>
+                  <Badge
+                    className={cn(
+                      'shrink-0 border-none text-[11px] font-medium',
+                      inv.status === 'Paid'
+                        ? 'bg-emerald-500/10 text-emerald-600'
+                        : inv.status === 'Partial'
+                          ? 'bg-amber-500/10 text-amber-600'
+                          : 'bg-rose-500/10 text-rose-600',
+                    )}
+                  >
+                    {inv.status === 'Paid'
+                      ? `✓ ${t.paid}`
+                      : inv.status === 'Partial'
+                        ? isKh ? 'បង់ខ្លះ' : 'Partial'
+                        : inv.status === 'Overdue'
+                          ? isKh ? 'ហួសកំណត់' : 'Overdue'
+                          : t.pending}
+                  </Badge>
+                </div>
+
+                <dl className="grid grid-cols-2 gap-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-[11px] font-mono tabular-nums">
+                  <div>
+                    <dt className="font-sans text-muted-foreground">{isKh ? 'ត្រូវបង់សរុប' : 'Total due'}</dt>
+                    <dd className="font-semibold text-foreground">${inv.totalUsd.toFixed(2)}</dd>
+                    <dd className="text-muted-foreground">{inv.totalKhr.toLocaleString()} ៛</dd>
+                  </div>
+                  <div className="text-right">
+                    <dt className="font-sans text-muted-foreground">
+                      {isKh ? 'បានបង់ / នៅខ្វះ' : 'Paid / balance'}
+                    </dt>
+                    <dd className="font-semibold text-emerald-600">${inv.paidAmountUsd.toFixed(2)}</dd>
+                    <dd className={inv.balanceUsd > 0 ? 'text-rose-500' : 'text-muted-foreground'}>
+                      {inv.balanceUsd > 0
+                        ? `−$${inv.balanceUsd.toFixed(2)}`
+                        : isKh ? 'គ្មាន' : 'settled'}
+                    </dd>
+                  </div>
+                </dl>
+
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                  <span>{isKh ? 'ថ្លៃជួល' : 'Rent'} ${inv.rentAmount.toFixed(2)}</span>
+                  <span>⚡ {inv.electricityKwh} kWh · ${inv.electricityCost.toFixed(2)}</span>
+                  <span>💧 {inv.waterM3} m³ · ${inv.waterCost.toFixed(2)}</span>
+                  {!!inv.daysPastDue && inv.balanceUsd > 0 && (
+                    <span className="font-medium text-rose-500">
+                      {inv.daysPastDue} {isKh ? 'ថ្ងៃយឺត' : 'days late'}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-9 flex-1 gap-1 rounded-lg px-2 text-xs font-medium"
+                    onClick={() => setSelectedInvoice(inv)}
+                  >
+                    <QrCode className="size-3.5 text-primary" />
+                    KHQR
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-9 flex-1 gap-1 rounded-lg px-2 text-xs font-medium"
+                    onClick={() => setReceiptModalInvoice(inv)}
+                  >
+                    <Receipt className="size-3.5 text-emerald-600" />
+                    {isKh ? 'បង្កាន់ដៃ' : 'Receipt'}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={inv.status === 'Paid' ? 'ghost' : 'default'}
+                    className={cn(
+                      'h-9 flex-1 gap-1 rounded-lg px-2 text-xs font-medium',
+                      inv.status === 'Paid'
+                        ? 'text-muted-foreground hover:bg-muted'
+                        : 'bg-emerald-600 text-white hover:bg-emerald-700',
+                    )}
+                    onClick={() => openPaymentModal(inv)}
+                  >
+                    <FileCheck2 className="size-3.5" />
+                    {isKh ? 'កត់ត្រាបង់' : 'Record'}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+          </>
         )}
       </Card>
 

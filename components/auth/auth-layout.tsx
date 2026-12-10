@@ -71,11 +71,12 @@ export function AuthLayout({
                 </span>
               </Link>
 
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2">
                 <LanguageToggle variant="compact" />
+                {/* The logo already links home; on phones this pill only crowds the row. */}
                 <Link
                   href="/"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-background/90 px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-2xs backdrop-blur-xs transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  className="hidden items-center gap-1.5 whitespace-nowrap rounded-full border border-border/80 bg-background/90 px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-2xs backdrop-blur-xs transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
                 >
                   <span>{copy.common.back_to_site}</span>
                   <ArrowUpRight aria-hidden className="size-3" />

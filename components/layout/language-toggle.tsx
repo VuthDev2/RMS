@@ -16,9 +16,10 @@ export function LanguageToggle({ className, variant = 'pill' }: LanguageTogglePr
   if (variant === 'compact') {
     return (
       <button
+        type="button"
         onClick={() => setLanguage(language === 'kh' ? 'en' : 'kh')}
         className={cn(
-          "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-border/60 bg-background/60 hover:bg-muted text-xs font-semibold text-foreground transition-all cursor-pointer shadow-xs",
+          "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 rounded-xl border border-border/60 bg-background/60 hover:bg-muted text-xs font-semibold text-foreground transition-all cursor-pointer shadow-xs",
           className
         )}
         title={language === 'kh' ? "Switch to English" : "ប្តូរទៅជាភាសាខ្មែរ"}
@@ -34,7 +35,7 @@ export function LanguageToggle({ className, variant = 'pill' }: LanguageTogglePr
   return (
     <div
       className={cn(
-        "inline-flex items-center p-0.5 rounded-xl bg-muted/60 dark:bg-muted/30 border border-border/60 backdrop-blur-sm",
+        "inline-flex shrink-0 items-center whitespace-nowrap p-0.5 rounded-xl bg-muted/60 dark:bg-muted/30 border border-border/60 backdrop-blur-sm",
         className
       )}
     >
