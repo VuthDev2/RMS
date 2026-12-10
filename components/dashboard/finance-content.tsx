@@ -52,11 +52,64 @@ export interface InvoiceRecord {
   paymentCount?: number;
 }
 
+interface FinanceProperty {
+  id: string;
+  name: string;
+  phone: string | null;
+  address: string | null;
+  province: string | null;
+  khan: string | null;
+  sangkat: string | null;
+  billing_day: number | string | null;
+  exchange_rate: number | string | null;
+  aba_account_name: string | null;
+  aba_account_number: string | null;
+}
+
+interface ReceiptPayment {
+  id: string;
+  receipt_number: string;
+  received_at: string;
+  method: string;
+  amount_usd: number | string;
+  voided_at: string | null;
+}
+
+/** Raw invoice row from `/api/invoices`; money columns are numeric strings. */
+interface InvoiceApiRow {
+  id: string;
+  room_id?: string | null;
+  room_number: string;
+  tenant_name: string;
+  tenant_phone: string;
+  total_usd: string;
+  total_khr: string;
+  paid_amount_usd?: string | null;
+  balance_usd?: string | null;
+  effective_status?: string | null;
+  status?: string | null;
+  room_rent_usd: string;
+  electricity_kwh: string | null;
+  electric_cost_khr: string;
+  water_m3: string | null;
+  water_cost_khr: string;
+  garbage_cost_khr: string;
+  payment_method?: string | null;
+  paid_at?: string | null;
+  month_year: string;
+  notes?: string | null;
+  due_date?: string | null;
+  days_past_due?: number | string | null;
+  late_fee_usd?: string | null;
+  last_receipt_number?: string | null;
+  payment_count?: number | string | null;
+}
+
 export function FinanceContent() {
   const { t, language } = useLanguage();
   const isKh = language === 'kh';
   const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
-  const [property, setProperty] = useState<any>(null);
+  const [property, setProperty] = useState<FinanceProperty | null>(null);
   const [portalLinks, setPortalLinks] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -65,7 +118,7 @@ export function FinanceContent() {
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceRecord | null>(null);
   const [paymentModalInvoice, setPaymentModalInvoice] = useState<InvoiceRecord | null>(null);
   const [receiptModalInvoice, setReceiptModalInvoice] = useState<InvoiceRecord | null>(null);
-  const [receiptPayments, setReceiptPayments] = useState<any[]>([]);
+  const [receiptPayments, setReceiptPayments] = useState<ReceiptPayment[]>([]);
   const [applyingLateFees, setApplyingLateFees] = useState(false);
   
   // Payment recording form state
@@ -90,10 +143,10 @@ export function FinanceContent() {
         if (data.success && Array.isArray(data.invoices)) {
           const exRate = data.rates?.exchangeRate || 4100;
           setProperty(data.property);
-          const mapped: InvoiceRecord[] = data.invoices.map((inv: any) => {
+          const mapped: InvoiceRecord[] = (data.invoices as InvoiceApiRow[]).map((inv) => {
             const totalUsd = parseFloat(inv.total_usd);
-            const paidUsd = parseFloat(inv.paid_amount_usd || (inv.status === 'paid' ? totalUsd : 0));
-            const balanceUsd = Math.max(0, parseFloat(inv.balance_usd ?? (totalUsd - paidUsd)));
+            const paidUsd = Number(inv.paid_amount_usd || (inv.status === 'paid' ? totalUsd : 0));
+            const balanceUsd = Math.max(0, Number(inv.balance_usd ?? totalUsd - paidUsd));
             
             // The server derives the status (paid / partial / overdue) from the
             // payment ledger and the invoice due date.
@@ -114,9 +167,9 @@ export function FinanceContent() {
               tenantName: inv.tenant_name,
               tenantPhone: inv.tenant_phone,
               rentAmount: parseFloat(inv.room_rent_usd),
-              electricityKwh: parseInt(inv.electricity_kwh, 10) || 0,
+              electricityKwh: parseInt(String(inv.electricity_kwh ?? 0), 10) || 0,
               electricityCost: Math.round((parseFloat(inv.electric_cost_khr) / exRate) * 100) / 100,
-              waterM3: parseInt(inv.water_m3, 10) || 0,
+              waterM3: parseInt(String(inv.water_m3 ?? 0), 10) || 0,
               waterCost: Math.round((parseFloat(inv.water_cost_khr) / exRate) * 100) / 100,
               garbageCost: Math.round((parseFloat(inv.garbage_cost_khr) / exRate) * 100) / 100,
               totalUsd,
@@ -131,12 +184,12 @@ export function FinanceContent() {
                 : 'Pending',
               paidDate: inv.paid_at ? new Date(inv.paid_at).toLocaleDateString('en-GB') : undefined,
               billingMonth: inv.month_year,
-              notes: inv.notes,
+              notes: inv.notes ?? undefined,
               dueDate: inv.due_date
                 ? new Date(inv.due_date).toLocaleDateString('en-GB')
                 : undefined,
               daysPastDue: Number(inv.days_past_due) || 0,
-              lateFeeUsd: parseFloat(inv.late_fee_usd || 0),
+              lateFeeUsd: Number(inv.late_fee_usd ?? 0),
               receiptNumber: inv.last_receipt_number || undefined,
               paymentCount: Number(inv.payment_count) || 0,
             };
@@ -367,7 +420,7 @@ ${inv.paidAmountUsd > 0 ? `✅ បានបង់រួច៖ $${inv.paidAmountU
 
   const abaAccountName = property?.aba_account_name || '';
   const abaAccountNumber = property?.aba_account_number || '';
-  const exchangeRate = property?.exchange_rate || 4100;
+  const exchangeRate = Number(property?.exchange_rate) || 4100;
 
   const pendingInvoices = useMemo(() => {
     return invoices.filter((inv) => inv.status !== 'Paid' && inv.balanceUsd > 0);

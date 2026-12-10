@@ -1,5 +1,6 @@
 import { sql } from "@/lib/neon/db";
 import { todayIn } from "@/lib/automation";
+import { getErrorMessage } from "@/lib/utils";
 
 /**
  * Daily arrears digest to the landlord's Telegram chat.
@@ -119,13 +120,13 @@ export async function sendDailyReminderDigests(): Promise<DigestResult> {
     try {
       await sendTelegramMessage(String(property.telegram_chat_id), text);
       sent++;
-    } catch (error: any) {
+    } catch (error) {
       failed++;
       // Release the claim so the next run tries again.
       await sql`DELETE FROM reminder_log WHERE id = ${claimed[0].id};`;
       await sql`
         INSERT INTO reminder_log (property_id, kind, sent_on, invoice_count, amount_usd, ok, error)
-        VALUES (${property.id}, 'failed_send', ${today}::date, ${open.length}, ${totalUsd}, false, ${String(error?.message || error).slice(0, 500)})
+        VALUES (${property.id}, 'failed_send', ${today}::date, ${open.length}, ${totalUsd}, false, ${getErrorMessage(error).slice(0, 500) || String(error).slice(0, 500)})
         ON CONFLICT DO NOTHING;
       `;
     }

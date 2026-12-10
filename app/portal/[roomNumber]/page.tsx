@@ -19,6 +19,73 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+interface PortalRoomRow {
+  id: string;
+  room_number: string;
+  floor: number | string | null;
+  price_usd: number | string | null;
+  room_type: string;
+  property_id: string;
+  property_name: string;
+  address: string | null;
+  province: string | null;
+  khan: string | null;
+  sangkat: string | null;
+  property_phone: string | null;
+  aba_account_name: string | null;
+  aba_account_number: string | null;
+  exchange_rate: number | string | null;
+  electric_rate_khr: number | string | null;
+  water_rate_khr: number | string | null;
+  billing_day: number | string | null;
+}
+
+interface PortalInvoiceRow {
+  id: string;
+  invoice_number: string;
+  month_year: string;
+  room_rent_usd: number | string | null;
+  electric_cost_khr: number | string | null;
+  water_cost_khr: number | string | null;
+  garbage_cost_khr: number | string | null;
+  total_usd: number | string | null;
+  total_khr: number | string | null;
+  status: string | null;
+  paid_at: string | null;
+  paid_amount_usd: number | string | null;
+  balance_usd: number | string | null;
+  previous_balance_usd: number | string | null;
+}
+
+interface PortalMeterRow {
+  month_year: string;
+  electric_old: number | string | null;
+  electric_new: number | string | null;
+  water_old: number | string | null;
+  water_new: number | string | null;
+}
+
+interface PortalTicketRow {
+  id: string;
+  issue_category: string;
+  description: string;
+  priority: string;
+  status: string;
+  reported_at: string | null;
+  actual_cost: number | string | null;
+  technician_name: string | null;
+  technician_phone: string | null;
+}
+
+interface PortalTenantRow {
+  full_name: string;
+  phone: string | null;
+  telegram: string | null;
+  start_date: string | null;
+  lease_end: string | null;
+  deposit_usd: number | string | null;
+}
+
 function AccessProblem({ title, detail }: { title: string; detail: string }) {
   return (
     <div className="min-h-screen bg-muted/20 flex items-center justify-center px-4">
@@ -77,7 +144,7 @@ export default async function PublicTenantPortalPage({
     LIMIT 1;
   `;
 
-  const room = rows[0] as any;
+  const room = (rows as unknown as PortalRoomRow[])[0];
 
   if (!room || !verifyPortalToken(room.property_id, room.id, token)) {
     return (
@@ -133,7 +200,7 @@ export default async function PublicTenantPortalPage({
 
   const currentMonth = currentBillingMonth();
 
-  const invoices: PortalInvoice[] = (invoiceRows as any[]).map(row => {
+  const invoices: PortalInvoice[] = (invoiceRows as unknown as PortalInvoiceRow[]).map(row => {
     const rawStatus = String(row.status || 'unpaid').toLowerCase();
     const balance = Number(row.balance_usd) || 0;
     let status: PortalInvoice['status'] = 'unpaid';
@@ -162,7 +229,7 @@ export default async function PublicTenantPortalPage({
     };
   });
 
-  const meters: PortalMeter[] = (meterRows as any[]).map(row => ({
+  const meters: PortalMeter[] = (meterRows as unknown as PortalMeterRow[]).map(row => ({
     month: row.month_year,
     electricOld: Number(row.electric_old) || 0,
     electricNew: Number(row.electric_new) || 0,
@@ -170,7 +237,7 @@ export default async function PublicTenantPortalPage({
     waterNew: Number(row.water_new) || 0,
   }));
 
-  const tickets: PortalTicket[] = (ticketRows as any[]).map(row => ({
+  const tickets: PortalTicket[] = (ticketRows as unknown as PortalTicketRow[]).map(row => ({
     id: row.id,
     category: row.issue_category,
     description: row.description,
@@ -182,7 +249,7 @@ export default async function PublicTenantPortalPage({
     technicianPhone: row.technician_phone || null,
   }));
 
-  const tenant = (tenantRows as any[])[0];
+  const tenant = (tenantRows as unknown as PortalTenantRow[])[0];
   const data: PortalData = {
     property: {
       id: room.property_id,

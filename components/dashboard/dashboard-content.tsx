@@ -5,6 +5,12 @@ import Link from 'next/link';
 
 import { useLanguage } from '@/contexts/language-context';
 import { currentBillingMonth } from '@/lib/billing';
+import type {
+  DashboardInvoice,
+  DashboardRoom,
+  DashboardSummary,
+  DashboardTransaction,
+} from '@/lib/dashboard/summary';
 import {
   Users,
   Building2,
@@ -94,7 +100,7 @@ interface DashboardContentProps {
   role: 'admin' | 'tenant' | 'chef';
   tier?: 'normal' | 'pro' | 'premium';
   /** Summary rendered by the server page, so the first paint has real totals. */
-  initialSummary?: any;
+  initialSummary?: DashboardSummary | null;
   /** Billing month `initialSummary` was computed for (`YYYY-MM`). */
   initialMonth?: string;
 }
@@ -109,9 +115,9 @@ export function DashboardContent({
   const isKh = language === 'kh';
   const isNormal = tier === 'normal' && role === 'admin';
 
-  const [liveRooms, setLiveRooms] = useState<any[]>(initialSummary?.rooms ?? []);
-  const [liveInvoices, setLiveInvoices] = useState<any[]>(initialSummary?.invoices ?? []);
-  const [dashSummary, setDashSummary] = useState<any>(initialSummary);
+  const [liveRooms, setLiveRooms] = useState<DashboardRoom[]>(initialSummary?.rooms ?? []);
+  const [liveInvoices, setLiveInvoices] = useState<DashboardInvoice[]>(initialSummary?.invoices ?? []);
+  const [dashSummary, setDashSummary] = useState<DashboardSummary | null>(initialSummary);
 
   useEffect(() => {
     if (!isNormal) return;
@@ -162,16 +168,16 @@ export function DashboardContent({
       dashSummary?.occupancy?.expectedMonthlyRentUsd ??
       liveRooms
         .filter((r) => r.status === 'occupied')
-        .reduce((sum, r) => sum + parseFloat(r.price_usd || 0), 0);
+        .reduce((sum, r) => sum + Number(r.price_usd ?? 0), 0);
 
     // Live financials — no invented fallbacks: empty data shows zeros.
     const totalBilled =
       dashSummary?.financials?.totalBilledUsd ??
-      liveInvoices.reduce((a, c) => a + parseFloat(c.total_usd || 0), 0);
+      liveInvoices.reduce((a, c) => a + Number(c.total_usd ?? 0), 0);
     const totalBilledKhr = dashSummary?.financials?.totalBilledKhr ?? Math.round(totalBilled * exchangeRate);
     const collectedRevenueUsd =
       dashSummary?.financials?.actualCollectedRevenueUsd ??
-      liveInvoices.filter((i) => i.status === 'paid').reduce((a, c) => a + parseFloat(c.total_usd || 0), 0);
+      liveInvoices.filter((i) => i.status === 'paid').reduce((a, c) => a + Number(c.total_usd ?? 0), 0);
     const collectedRevenueKhr =
       dashSummary?.financials?.actualCollectedRevenueKhr ?? Math.round(collectedRevenueUsd * exchangeRate);
     const outstandingUsd =
@@ -211,7 +217,7 @@ export function DashboardContent({
 
     const recentTransactions = dashSummary?.recentTransactions || [];
 
-    const history: any[] = dashSummary?.monthlyHistory || [];
+    const history = dashSummary?.monthlyHistory || [];
     const trendData = history.map((entry) => ({
       name: formatShortMonth(entry.month, isKh),
       billed: entry.billedUsd || 0,
@@ -231,8 +237,8 @@ export function DashboardContent({
             ? t.vacant
             : t.rooms_no_tenant,
         phone: r.tenant_phone || '',
-        rent: parseFloat(r.price_usd || 0),
-        total: inv ? parseFloat(inv.total_usd) : parseFloat(r.price_usd || 0),
+        rent: Number(r.price_usd ?? 0),
+        total: inv ? Number(inv.total_usd) : Number(r.price_usd ?? 0),
         status: inv ? (inv.status === 'paid' ? 'paid' : 'unpaid') : r.status === 'vacant' ? 'vacant' : 'unpaid',
       };
     });
@@ -815,7 +821,7 @@ function RecentActivityCard({
   title,
   viewAll,
 }: {
-  items: any[];
+  items: DashboardTransaction[];
   title: string;
   viewAll: string;
 }) {
@@ -832,7 +838,7 @@ function RecentActivityCard({
       </div>
 
       <ul className="mt-1 divide-y divide-border/50">
-        {items.slice(0, 4).map((tx: any, index: number) => {
+        {items.slice(0, 4).map((tx, index) => {
           const isIncome = tx.type === 'income';
           return (
             <li key={`${tx.id}-${index}`} className="flex items-center justify-between gap-3 py-2.5">

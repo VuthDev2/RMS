@@ -10,6 +10,22 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+
+/** Raw row from `/api/meters`: numeric columns arrive as strings from Postgres. */
+interface MeterRoomRow {
+  id: string;
+  roomNumber: string;
+  floor: number | string | null;
+  tenantName: string | null;
+  tenantPhone: string | null;
+  roomPriceUsd: number | string | null;
+  electricOld: number | string | null;
+  electricNew: number | string | null;
+  waterOld: number | string | null;
+  waterNew: number | string | null;
+  status: string | null;
+  invoice?: { payment_method?: string | null } | null;
+}
 import { useLanguage } from '@/contexts/language-context';
 import { useConfirm } from '@/contexts/confirm-context';
 
@@ -118,7 +134,7 @@ export function MetersManagement({
       .then((res) => res.json())
       .then((data) => {
         if (data.success && data.rooms) {
-        const mapped: RoomMeterRecord[] = data.rooms.map((r: any) => ({
+        const mapped: RoomMeterRecord[] = data.rooms.map((r: MeterRoomRow) => ({
           id: r.id,
           roomNumber: r.roomNumber.replace(/^Room\s*/i, ''),
           floor: r.floor || 1,

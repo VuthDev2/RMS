@@ -304,7 +304,16 @@ export function MaintenanceManagement() {
       .then(res => res.json())
       .then(data => {
         if (data.success) {
-          setTechnicians((data.technicians || []).map((t: any) => ({
+          setTechnicians((data.technicians || []).map((t: {
+            id: string;
+            name: string;
+            phone: string;
+            telegram?: string | null;
+            category: Handyman['category'];
+            experience_years?: number | string | null;
+            standard_rate_usd?: number | string | null;
+            notes?: string | null;
+          }) => ({
             id: t.id,
             name: t.name,
             phone: t.phone,
@@ -345,7 +354,7 @@ export function MaintenanceManagement() {
           if (data.property?.exchangeRate) {
             setExchangeRate(data.property.exchangeRate);
           }
-          setRooms(data.rooms.map((r: any) => ({
+          setRooms(data.rooms.map((r: { id: string; room_number: string; tenant_name: string | null }) => ({
             id: r.id,
             room_number: r.room_number,
             tenant_name: r.tenant_name
@@ -1281,7 +1290,7 @@ export function MaintenanceManagement() {
                   <label className="font-medium text-foreground">{isKh ? 'កម្រិតអាទិភាព *' : 'Priority *'}</label>
                   <select
                     value={formPriority}
-                    onChange={e => setFormPriority(e.target.value as any)}
+                    onChange={e => setFormPriority(e.target.value as 'low' | 'medium' | 'high' | 'urgent')}
                     className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring"
                   >
                     <option value="urgent">{isKh ? 'បន្ទាន់បំផុត (Urgent)' : 'Urgent'}</option>
@@ -1651,7 +1660,7 @@ export function MaintenanceManagement() {
                   <label className="font-medium text-foreground">{isKh ? 'ជំនាញឯកទេស *' : 'Specialty *'}</label>
                   <select
                     value={newTechCategory}
-                    onChange={e => setNewTechCategory(e.target.value as any)}
+                    onChange={e => setNewTechCategory(e.target.value as 'plumbing' | 'electrical' | 'ac' | 'lock_key' | 'general')}
                     className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring"
                   >
                     <option value="plumbing">{isKh ? 'ជាងទឹក / បន្ទប់ទឹក' : 'Plumbing'}</option>

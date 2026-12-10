@@ -29,7 +29,42 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-export interface RoomRecord {
+export interface InvoiceHistoryRow {
+  id: string;
+  invoice_number: string;
+  month_year: string;
+  effective_status?: string | null;
+  total_usd: number | string | null;
+  payment_method?: string | null;
+}
+
+/** Raw room row from `/api/rooms`; numeric columns are numeric strings. */
+interface RoomApiRow {
+  id: string;
+  room_number: string;
+  floor: number | string | null;
+  price_usd: number | string | null;
+  status: string | null;
+  room_type: string | null;
+  tenant_id: string | null;
+  tenant_name: string | null;
+  tenant_phone: string | null;
+  tenant_telegram: string | null;
+  tenant_start_date: string | null;
+  tenant_lease_end: string | null;
+  tenant_deposit_usd: number | string | null;
+  invoice_id: string | null;
+  invoice_number: string | null;
+  invoice_status: string | null;
+  invoice_total_usd: number | string | null;
+  invoice_total_khr: number | string | null;
+  electric_current: number | string | null;
+  electric_used: number | string | null;
+  water_current: number | string | null;
+  water_used: number | string | null;
+}
+
+interface RoomRecord {
   id: string;
   roomNumber: string;
   floor: number;
@@ -77,7 +112,7 @@ export function RoomsManagement({
 }: {
   title?: string;
   description?: string;
-  rooms?: any[];
+  rooms?: RoomRecord[];
 } = {}) {
   const { t, language } = useLanguage();
   const confirm = useConfirm();
@@ -112,7 +147,7 @@ export function RoomsManagement({
   const [copiedInvoice, setCopiedInvoice] = useState(false);
   const [doorQrModalRoom, setDoorQrModalRoom] = useState<RoomRecord | null>(null);
   const [copiedPortalLink, setCopiedPortalLink] = useState(false);
-  const [invoiceHistory, setInvoiceHistory] = useState<any[]>([]);
+  const [invoiceHistory, setInvoiceHistory] = useState<InvoiceHistoryRow[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
 
   // Form states for Add/Edit Room
@@ -175,29 +210,29 @@ export function RoomsManagement({
             setPropertyDistrict(data.property.district || '');
           }
           if (data.month) setBillingMonth(data.month);
-          const mapped: RoomRecord[] = data.rooms.map((r: any) => ({
+          const mapped: RoomRecord[] = (data.rooms as RoomApiRow[]).map((r) => ({
             id: r.id,
             roomNumber: r.room_number.replace(/^Room\s*/i, '') || r.room_number,
-            floor: parseInt(r.floor, 10) || 1,
-            priceUsd: parseFloat(r.price_usd ?? 0),
-            status: (r.status || 'vacant').toLowerCase() as any,
+            floor: Number(r.floor) || 1,
+            priceUsd: Number(r.price_usd ?? 0),
+            status: String(r.status || 'vacant').toLowerCase() as RoomRecord['status'],
             roomType: r.room_type || 'Fan',
-            tenantId: r.tenant_id,
-            tenantName: r.tenant_name,
-            tenantPhone: r.tenant_phone,
-            tenantTelegram: r.tenant_telegram,
+            tenantId: r.tenant_id ?? undefined,
+            tenantName: r.tenant_name ?? undefined,
+            tenantPhone: r.tenant_phone ?? undefined,
+            tenantTelegram: r.tenant_telegram ?? undefined,
             tenantStartDate: r.tenant_start_date ? new Date(r.tenant_start_date).toLocaleDateString('en-GB') : undefined,
             tenantLeaseEnd: r.tenant_lease_end ? new Date(r.tenant_lease_end).toLocaleDateString('en-GB') : undefined,
-            tenantDepositUsd: parseFloat(r.tenant_deposit_usd || 0),
-            invoiceId: r.invoice_id,
+            tenantDepositUsd: Number(r.tenant_deposit_usd ?? 0),
+            invoiceId: r.invoice_id ?? undefined,
             invoiceNumber: r.invoice_number || (r.room_number ? `INV-${(data.month || '').replace('-', '')}-${r.room_number.replace(/\D/g, '')}` : '—'),
             invoiceStatus: r.invoice_status === 'paid' ? 'paid' : 'unpaid',
-            invoiceTotalUsd: parseFloat(r.invoice_total_usd ?? r.price_usd ?? 0),
-            invoiceTotalKhr: parseInt(r.invoice_total_khr ?? (parseFloat(r.price_usd ?? 0) * exchangeRate), 10),
-            electricCurrent: parseFloat(r.electric_current || 0),
-            electricUsed: parseFloat(r.electric_used || 0),
-            waterCurrent: parseFloat(r.water_current || 0),
-            waterUsed: parseFloat(r.water_used || 0),
+            invoiceTotalUsd: Number(r.invoice_total_usd ?? r.price_usd ?? 0),
+            invoiceTotalKhr: Math.round(Number(r.invoice_total_khr ?? Number(r.price_usd ?? 0) * exchangeRate)),
+            electricCurrent: Number(r.electric_current ?? 0),
+            electricUsed: Number(r.electric_used ?? 0),
+            waterCurrent: Number(r.water_current ?? 0),
+            waterUsed: Number(r.water_used ?? 0),
           }));
           setRooms(mapped);
         }
@@ -1944,7 +1979,7 @@ Thank you!`;
                               </div>
                             </div>
                             <div className="text-right font-mono">
-                              <div className="font-bold text-foreground">${parseFloat(inv.total_usd || 0).toFixed(2)}</div>
+                              <div className="font-bold text-foreground">${Number(inv.total_usd ?? 0).toFixed(2)}</div>
                               <Badge
                                 variant="outline"
                                 className={cn(
@@ -2303,7 +2338,7 @@ Thank you!`;
                 <label className="font-medium text-foreground">{t.rooms_col_status}</label>
                 <select
                   value={formStatus}
-                  onChange={e => setFormStatus(e.target.value as any)}
+                  onChange={e => setFormStatus(e.target.value as 'occupied' | 'vacant')}
                   className="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-ring"
                 >
                   <option value="vacant">{t.rooms_filter_vacant}</option>

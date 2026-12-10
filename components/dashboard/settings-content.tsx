@@ -98,7 +98,12 @@ export function SettingsContent({ title: _title, tier: _tier = 'normal' }: Setti
           if (p.late_fee_value != null) setLateFeeValue(String(p.late_fee_value));
           if (p.late_fee_cap_usd != null) setLateFeeCap(String(p.late_fee_cap_usd));
           if (Array.isArray(p.fixed_fees)) {
-            setFixedFees(p.fixed_fees.map((f: any) => ({ label: String(f.label ?? ''), amountUsd: String(f.amountUsd ?? '') })));
+            setFixedFees(
+              p.fixed_fees.map((f: { label?: unknown; amountUsd?: unknown }) => ({
+                label: String(f.label ?? ''),
+                amountUsd: String(f.amountUsd ?? ''),
+              }))
+            );
           }
           setFirstBillUtilities(p.first_bill_include_utilities !== false);
           setTelegramChatId(p.telegram_chat_id ? String(p.telegram_chat_id) : '');

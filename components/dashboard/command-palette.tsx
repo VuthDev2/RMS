@@ -19,6 +19,20 @@ interface CommandPaletteProps {
   role?: string;
 }
 
+interface PaletteRoom {
+  id: string;
+  room_number: string;
+  price_usd: number | string | null;
+  tenant_name: string | null;
+}
+
+interface PaletteTenant {
+  id: string;
+  full_name: string;
+  phone: string | null;
+  room_number?: string | null;
+}
+
 interface CommandItem {
   id: string;
   titleKh: string;
@@ -40,8 +54,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const isKh = language === 'kh';
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [liveRooms, setLiveRooms] = useState<any[]>([]);
-  const [liveTenants, setLiveTenants] = useState<any[]>([]);
+  const [liveRooms, setLiveRooms] = useState<PaletteRoom[]>([]);
+  const [liveTenants, setLiveTenants] = useState<PaletteTenant[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const base = '/dashboard';
@@ -84,7 +98,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const liveItems: CommandItem[] = useMemo(() => {
     const roomItems: CommandItem[] = liveRooms.map((room) => {
       const number = String(room.room_number || '').replace(/^Room\s*/i, '');
-      const rent = parseFloat(room.price_usd || 0);
+      const rent = Number(room.price_usd ?? 0);
       return {
         id: `room-${room.id}`,
         titleKh: `បន្ទប់ ${number}`,

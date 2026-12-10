@@ -77,6 +77,44 @@ function formatLocalizedName(rawName: string | undefined | null, isKh: boolean):
   return rawName.replace(/\s*\([^)]*\)/g, '').trim();
 }
 
+interface ResidentApiRow {
+  id: string;
+  full_name: string;
+  telegram?: string | null;
+  phone: string;
+  room_number?: string | null;
+  floor?: number | string | null;
+  status?: string | null;
+  start_date?: string | null;
+  lease_end?: string | null;
+  payment_status?: string | null;
+  emergency_contact?: string | null;
+  national_id?: string | null;
+  nationality?: string | null;
+}
+
+interface MoveOutDeduction {
+  label: string;
+  amountUsd: number | string;
+}
+
+interface SettlementPreviewView {
+  roomNumber: string;
+  depositHeldUsd: number;
+  outstandingUsd: number;
+}
+
+interface SettlementStatement {
+  tenantName: string;
+  roomNumber: string;
+  moveOutDate: string;
+  depositHeldUsd: number;
+  appliedToArrearsUsd: number;
+  refundUsd: number;
+  remainingArrearsUsd: number;
+  deductions: MoveOutDeduction[];
+}
+
 export function ResidentsManagement({ title: _title, description: _description, residents = [] }: ResidentsManagementProps) {
   const { openModal } = useModal();
   const { t, language } = useLanguage();
@@ -93,19 +131,19 @@ export function ResidentsManagement({ title: _title, description: _description, 
 
   // Move-out settlement
   const [settlementTenant, setSettlementTenant] = useState<{ id: string; name: string } | null>(null);
-  const [settlement, setSettlement] = useState<any>(null);
+  const [settlement, setSettlement] = useState<SettlementPreviewView | null>(null);
   const [settlementLoading, setSettlementLoading] = useState(false);
   const [deductions, setDeductions] = useState<{ label: string; amountUsd: string }[]>([]);
   const [moveOutDate, setMoveOutDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [submittingSettlement, setSubmittingSettlement] = useState(false);
-  const [statement, setStatement] = useState<any>(null);
+  const [statement, setStatement] = useState<SettlementStatement | null>(null);
 
   const fetchResidents = useCallback(() => {
     fetch('/api/residents')
       .then(res => res.json())
       .then(data => {
         if (data.success && Array.isArray(data.tenants)) {
-          const mapped: Resident[] = data.tenants.map((t: any) => ({
+          const mapped: Resident[] = (data.tenants as ResidentApiRow[]).map((t) => ({
             id: t.id,
             name: formatLocalizedName(t.full_name, isKh),
             email: t.telegram || '',
@@ -204,7 +242,7 @@ export function ResidentsManagement({ title: _title, description: _description, 
       rows: [
         [isKh ? 'ប្រាក់កក់ដែលកាន់កាប់' : 'Deposit held', statement.depositHeldUsd.toFixed(2)],
         [isKh ? 'កាត់សងប្រាក់ជំពាក់' : 'Applied to arrears', `-${statement.appliedToArrearsUsd.toFixed(2)}`],
-        ...statement.deductions.map((d: any) => [d.label, `-${Number(d.amountUsd).toFixed(2)}`]),
+        ...statement.deductions.map((d) => [d.label, `-${Number(d.amountUsd).toFixed(2)}`]),
         [isKh ? 'ប្រាក់ត្រូវសងវិញ' : 'Refunded to tenant', statement.refundUsd.toFixed(2)],
       ],
       summary: [
@@ -918,7 +956,7 @@ export function ResidentsManagement({ title: _title, description: _description, 
                       <span className="text-muted-foreground">{isKh ? 'កាត់សងប្រាក់ជំពាក់' : 'Applied to arrears'}</span>
                       <span className="font-mono">-${Number(statement.appliedToArrearsUsd).toFixed(2)}</span>
                     </div>
-                    {statement.deductions.map((d: any, i: number) => (
+                    {statement.deductions.map((d, i) => (
                       <div key={i} className="flex justify-between">
                         <span className="text-muted-foreground">{d.label || (isKh ? 'ការកាត់ប្រាក់' : 'Deduction')}</span>
                         <span className="font-mono">-${Number(d.amountUsd).toFixed(2)}</span>

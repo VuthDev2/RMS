@@ -26,13 +26,49 @@ export interface MonthlyStatement {
   status: 'Closed' | 'Current';
 }
 
+interface ReportsSummary {
+  averageOccupancyRate: string;
+  totalElectricityKwh: number;
+  totalWaterM3: number;
+  totalRevenueCollectedUsd: number;
+  totalRevenueCollectedKhr: number;
+  currentMonthRevenueUsd: number;
+  currentMonthRevenueKhr: number;
+}
+
+interface ReportsProperty {
+  electricRateKhr: number | null;
+  waterRateKhr: number | null;
+}
+
+type AgingBucketKey = 'current' | '1-30' | '31-60' | '61-90' | '90+';
+
+interface AgingRowView {
+  invoiceId: string;
+  roomNumber: string;
+  tenantName: string;
+  tenantPhone: string | null;
+  monthYear: string;
+  dueDate: string;
+  daysPastDue: number;
+  bucket: AgingBucketKey;
+  balanceUsd: number;
+  balanceKhr: number;
+}
+
+interface AgingData {
+  totals?: { outstandingUsd?: number; overdueUsd?: number };
+  buckets?: Record<string, { count?: number; totalUsd?: number; totalKhr?: number }>;
+  rows?: AgingRowView[];
+}
+
 export function ReportsContent() {
   const { language } = useLanguage();
   const isKh = language === 'kh';
   const [statements, setStatements] = useState<MonthlyStatement[]>([]);
-  const [summary, setSummary] = useState<any>(null);
-  const [property, setProperty] = useState<any>(null);
-  const [aging, setAging] = useState<any>(null);
+  const [summary, setSummary] = useState<ReportsSummary | null>(null);
+  const [property, setProperty] = useState<ReportsProperty | null>(null);
+  const [aging, setAging] = useState<AgingData | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchReports = () => {
@@ -437,7 +473,7 @@ export function ReportsContent() {
                   </td>
                 </tr>
               )}
-              {(aging?.rows ?? []).map((row: any) => (
+              {(aging?.rows ?? []).map((row) => (
                 <tr key={row.invoiceId} className="hover:bg-muted/20 transition-colors">
                   <td className="py-2.5 px-4 font-mono font-semibold text-foreground">{row.roomNumber}</td>
                   <td className="py-2.5 px-4">

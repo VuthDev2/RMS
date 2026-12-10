@@ -75,7 +75,13 @@ export function Sparkline({ data, color, label = 'Trend' }: { data: number[], co
 }
 
 // --- High-End Area Chart for Premium Performance ---
-export function PerformanceChart({ data }: { data: any[] }) {
+/**
+ * A chart series row. Recharts reads named numeric fields through `dataKey`,
+ * so the row is a string-keyed record rather than a bespoke type per chart.
+ */
+export type ChartDatum = Record<string, string | number | null | undefined>;
+
+export function PerformanceChart({ data }: { data: ChartDatum[] }) {
   const reduceMotion = useReducedMotion();
   const { primary, muted, border, surface } = useChartColors();
 
@@ -135,7 +141,7 @@ export function PerformanceChart({ data }: { data: any[] }) {
 }
 
 // --- Pro Occupancy Bar Chart ---
-export function EfficiencyRadarChart({ data }: { data: any[] }) {
+export function EfficiencyRadarChart({ data }: { data: ChartDatum[] }) {
   const reduceMotion = useReducedMotion();
   const { primary, muted, border } = useChartColors();
 
@@ -173,7 +179,7 @@ export function EfficiencyRadarChart({ data }: { data: any[] }) {
   );
 }
 
-export function DualBarComparisonChart({ data }: { data: any[] }) {
+export function DualBarComparisonChart({ data }: { data: ChartDatum[] }) {
   const reduceMotion = useReducedMotion();
   const { primary, muted, border } = useChartColors();
 
@@ -234,7 +240,7 @@ export function DualBarComparisonChart({ data }: { data: any[] }) {
   );
 }
 
-export function RevenueVsBudgetChart({ data }: { data: any[] }) {
+export function RevenueVsBudgetChart({ data }: { data: ChartDatum[] }) {
   const reduceMotion = useReducedMotion();
   const { primary, muted, border } = useChartColors();
 
@@ -302,7 +308,7 @@ export function RevenueVsBudgetChart({ data }: { data: any[] }) {
   );
 }
 
-export function OccupancyBarChart({ data }: { data: any[] }) {
+export function OccupancyBarChart({ data }: { data: ChartDatum[] }) {
   const reduceMotion = useReducedMotion();
   const { primary, muted, border, surface } = useChartColors();
 
@@ -336,7 +342,7 @@ export function OccupancyBarChart({ data }: { data: any[] }) {
             isAnimationActive={!reduceMotion}
           >
             {data.map((entry, index) => (
-              <Cell key={`cell-${index}`} fillOpacity={entry.occupancy > 90 ? 1 : 0.6} />
+              <Cell key={`cell-${index}`} fillOpacity={Number(entry.occupancy ?? 0) > 90 ? 1 : 0.6} />
             ))}
           </Bar>
         </BarChart>
@@ -418,7 +424,7 @@ export function CollectionTrendChart({
 }
 
 // --- Asset Allocation Pie Chart ---
-export function AllocationPieChart({ data }: { data: any[] }) {
+export function AllocationPieChart({ data }: { data: ChartDatum[] }) {
   const reduceMotion = useReducedMotion();
   const { primary, border, surface } = useChartColors();
 
@@ -454,7 +460,7 @@ export function AllocationPieChart({ data }: { data: any[] }) {
 }
 
 // --- Efficiency Radar for Pro Health ---
-export function HealthRadar({ data }: { data: any[] }) {
+export function HealthRadar({ data }: { data: ChartDatum[] }) {
   const reduceMotion = useReducedMotion();
   const { primary, muted, border } = useChartColors();
 

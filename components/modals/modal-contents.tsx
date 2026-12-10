@@ -671,7 +671,9 @@ export function ResidentFormContent({ mode = 'create', residentName }: ResidentF
   const { closeModal } = useModal();
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [availableRooms, setAvailableRooms] = useState<any[]>([]);
+  const [availableRooms, setAvailableRooms] = useState<
+    { id: string; room_number: string; price_usd: number | string | null; status: string | null }[]
+  >([]);
 
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -687,7 +689,7 @@ export function ResidentFormContent({ mode = 'create', residentName }: ResidentF
       .then(data => {
         if (data.success && Array.isArray(data.rooms)) {
           setAvailableRooms(data.rooms);
-          const vacant = data.rooms.find((r: any) => r.status === 'vacant');
+          const vacant = data.rooms.find((r: { status?: string }) => r.status === 'vacant');
           if (vacant) setRoomId(vacant.id);
           else if (data.rooms.length > 0) setRoomId(data.rooms[0].id);
         }

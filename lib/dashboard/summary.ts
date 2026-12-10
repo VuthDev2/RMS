@@ -8,6 +8,62 @@ import { shiftBillingMonth } from '@/lib/billing';
  * which renders it on the server so the KPIs are in the first HTML response
  * instead of appearing after a client fetch.
  */
+export interface DashboardRoom {
+  id: string;
+  room_number: string;
+  floor: number | string | null;
+  price_usd: number | string;
+  status: string | null;
+  room_type?: string | null;
+  tenant_id: string | null;
+  tenant_name: string | null;
+  tenant_phone: string | null;
+}
+
+export interface DashboardInvoice {
+  id: string;
+  room_id: string;
+  room_number: string;
+  month_year: string;
+  status: string;
+  tenant_name: string | null;
+  tenant_phone?: string | null;
+  total_usd: number | string;
+  total_khr: number | string;
+  paid_amount_usd: number | string | null;
+  paid_amount_khr: number | string | null;
+  balance_usd: number | string | null;
+  balance_khr: number | string | null;
+  room_rent_usd?: number | string | null;
+  electric_kwh?: number | string | null;
+  electric_cost_khr?: number | string | null;
+  water_m3?: number | string | null;
+  water_cost_khr?: number | string | null;
+  garbage_cost_khr?: number | string | null;
+  payment_method?: string | null;
+  paid_at?: string | null;
+}
+
+/** A row of the dashboard's recent-activity list (income or expense). */
+export interface DashboardTransaction {
+  id: string;
+  type: 'income' | 'expense';
+  title: string;
+  tenantName?: string;
+  category?: string;
+  amountUsd: number;
+  amountKhr: number;
+  date: string;
+  method: string | null;
+}
+
+export interface DashboardMaintenanceRequest {
+  id: string;
+  title: string | null;
+  status: string;
+  created_at?: string | null;
+}
+
 export interface DashboardSummary {
   month: string;
   property: {
@@ -69,11 +125,11 @@ export interface DashboardSummary {
   maintenance: {
     pendingCount: number;
     inProgressCount: number;
-    recentRequests: any[];
+    recentRequests: DashboardMaintenanceRequest[];
   };
-  recentTransactions: any[];
-  invoices: any[];
-  rooms: any[];
+  recentTransactions: DashboardTransaction[];
+  invoices: DashboardInvoice[];
+  rooms: DashboardRoom[];
 }
 
 interface SummaryProperty {
@@ -285,7 +341,7 @@ export async function getDashboardSummary({
     .filter((i) => i.status === 'paid' && i.paid_at)
     .map((i) => ({
       id: i.id,
-      type: 'income',
+      type: 'income' as const,
       title: `Room ${i.room_number} Rent & Utilities`,
       tenantName: i.tenant_name,
       amountUsd: parseFloat(i.paid_amount_usd),
@@ -296,7 +352,7 @@ export async function getDashboardSummary({
 
   const recentExpenseItems = expenses.slice(0, 5).map((e) => ({
     id: e.id,
-    type: 'expense',
+    type: 'expense' as const,
     title: e.description,
     category: e.category,
     amountUsd: parseFloat(e.amount_usd),
@@ -359,10 +415,10 @@ export async function getDashboardSummary({
     maintenance: {
       pendingCount: pendingMaintenanceCount,
       inProgressCount: inProgressMaintenanceCount,
-      recentRequests: maintenance.slice(0, 3),
+      recentRequests: maintenance.slice(0, 3) as DashboardMaintenanceRequest[],
     },
     recentTransactions,
-    invoices,
-    rooms,
+    invoices: invoices as unknown as DashboardInvoice[],
+    rooms: rooms as unknown as DashboardRoom[],
   };
 }

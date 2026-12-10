@@ -36,7 +36,8 @@ export function GoogleButton({ onError }: GoogleButtonProps) {
         return;
       }
 
-      const redirectUrl = (res as any)?.data?.url || (res as any)?.url;
+      const socialResult = res as { url?: string; data?: { url?: string } } | null;
+      const redirectUrl = socialResult?.data?.url || socialResult?.url;
       if (redirectUrl) {
         window.location.href = redirectUrl;
         return;

@@ -39,6 +39,14 @@ export interface Deduction {
   amountUsd: number;
 }
 
+/** Raw SQL row; money columns arrive as numeric strings from Postgres. */
+interface OpenInvoiceRow {
+  id: string;
+  invoice_number: string;
+  month_year: string;
+  balance_usd: number | string | null;
+}
+
 export interface SettlementStatement extends SettlementPreview {
   moveOutDate: string;
   appliedToArrearsUsd: number;
@@ -97,7 +105,7 @@ async function openInvoicesFor(tenancyId: string): Promise<OpenInvoice[]> {
       AND COALESCE(balance_usd, total_usd) > 0.005
     ORDER BY month_year ASC;
   `;
-  return (rows as any[]).map((row) => ({
+  return (rows as OpenInvoiceRow[]).map((row) => ({
     id: row.id,
     invoiceNumber: row.invoice_number,
     monthYear: row.month_year,

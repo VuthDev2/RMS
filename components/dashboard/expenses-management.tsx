@@ -95,7 +95,7 @@ export function ExpensesManagement() {
       .then(res => res.json())
       .then(data => {
         if (data.success && Array.isArray(data.rooms)) {
-          setRooms(data.rooms.map((r: any) => ({ id: r.id, room_number: r.room_number })));
+          setRooms(data.rooms.map((r: { id: string; room_number: string }) => ({ id: r.id, room_number: r.room_number })));
           if (data.property?.exchangeRate) {
             setExchangeRate(data.property.exchangeRate);
           }

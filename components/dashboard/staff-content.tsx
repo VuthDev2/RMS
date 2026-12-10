@@ -21,7 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
+import { cn, getErrorMessage } from '@/lib/utils';
 import { useLanguage } from '@/contexts/language-context';
 import { useConfirm } from '@/contexts/confirm-context';
 import { toast } from 'sonner';
@@ -121,8 +121,8 @@ export function StaffContent({ tier: _tier = 'pro', role: _role = 'admin' }: { t
       setLoading(true);
       await load();
       toast.success(isKh ? 'បានបង្កើតតួនាទីថ្មី' : 'Role created');
-    } catch (err: any) {
-      setError(err?.message || 'Failed to create role');
+    } catch (err) {
+      setError(getErrorMessage(err) || 'Failed to create role');
     } finally {
       setSaving(false);
     }
@@ -147,8 +147,8 @@ export function StaffContent({ tier: _tier = 'pro', role: _role = 'admin' }: { t
       setLoading(true);
       await load();
       toast.success(isKh ? 'បានបន្ថែមសមាជិកក្រុម' : 'Team member added');
-    } catch (err: any) {
-      setError(err?.message || 'Failed to add member');
+    } catch (err) {
+      setError(getErrorMessage(err) || 'Failed to add member');
     } finally {
       setSaving(false);
     }
