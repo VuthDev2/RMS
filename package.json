@@ -16,10 +16,11 @@
     "migrate:ledger": "node scripts/migrations/migrate-neon.mjs migrations/004_payments_ledger.sql",
     "migrate:tenancies": "node scripts/migrations/migrate-neon.mjs migrations/005_tenancies_deposits.sql",
     "migrate:reminders": "node scripts/migrations/migrate-neon.mjs migrations/006_reminder_log.sql",
+    "migrate:expense-links": "node scripts/migrations/migrate-neon.mjs migrations/007_maintenance_expense_link.sql",
     "db:inspect": "node scripts/db/inspect-db.mjs",
     "db:seed": "node scripts/db/seed-sokha.mjs",
     "db:check": "node scripts/db/test-neon.mjs",
-    "migrate": "npm run migrate:maintenance && npm run migrate:payments && npm run migrate:technicians && npm run migrate:ledger && npm run migrate:tenancies && npm run migrate:reminders"
+    "migrate": "npm run migrate:maintenance && npm run migrate:payments && npm run migrate:technicians && npm run migrate:ledger && npm run migrate:tenancies && npm run migrate:reminders && npm run migrate:expense-links"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1168.0",

@@ -132,6 +132,9 @@ Schema changes live in `migrations/` as ordered, reviewable SQL files:
 | `002_payment_alert_idempotency.sql` | De-duplication keys for payment alerts |
 | `003_technicians.sql` | Technician records and assignments |
 | `004_payments_ledger.sql` | Payments ledger with receipts, invoice tenant snapshot and due dates, one invoice per room per month, late-fee policy |
+| `005_tenancies_deposits.sql` | Tenancy records, deposits and move-out settlement |
+| `006_reminder_log.sql` | Daily reminder de-duplication log |
+| `007_maintenance_expense_link.sql` | Links posted maintenance expenses to their ticket so cost edits stay in sync |
 
 Apply them with `npm run migrate` (runs `scripts/migrations/migrate-neon.mjs` against `DATABASE_URL`), or
 call `npm run migrate:<name>` for a single file. Because migrations are additive SQL, they are
@@ -227,6 +230,12 @@ scripts/
 supabase/            historical Supabase schema and seed data (reference only)
 tests/unit/          Vitest unit tests for billing, payments, portal and security logic
 ```
+
+Build output is not part of the codebase. `.next/` (from `npm run build`), the one-off
+`.next-verify/` verification build, and `node_modules/` are generated and ignored by git;
+they were committed once by mistake, so if you see those paths in an older checkout, delete
+them rather than editing them. `.gitattributes` marks such artifacts as vendored so they
+never appear in GitHub's language statistics.
 
 ---
 
