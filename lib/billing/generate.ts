@@ -1,6 +1,7 @@
 import { sql } from "@/lib/neon/db";
 import { billingDueDate, invoiceNumberFor } from "@/lib/billing/invoice";
 import { recomputeInvoice } from "@/lib/billing/ledger";
+import { prorateMonthlyRent } from "@/lib/billing/prorate";
 
 /**
  * Monthly invoice generation — the one implementation.
@@ -66,14 +67,16 @@ export async function generateMonthlyInvoices(input: {
         SELECT 1 FROM invoices prior
         WHERE prior.room_id = r.id AND prior.month_year < ${month}
       ) as has_prior_invoice,
-      (
-        SELECT x.id FROM tenancies x
-        WHERE x.room_id = r.id AND x.status = 'active'
-        LIMIT 1
-      ) as tenancy_id
+      tx.id as tenancy_id,
+      COALESCE(tx.start_date, t.start_date) as tenancy_start
     FROM rooms r
     LEFT JOIN tenants t ON t.room_id = r.id AND LOWER(t.status) = 'active'
     LEFT JOIN meter_readings m ON m.room_id = r.id AND m.month_year = ${month}
+    LEFT JOIN LATERAL (
+      SELECT x.id, x.start_date FROM tenancies x
+      WHERE x.room_id = r.id AND x.status = 'active'
+      LIMIT 1
+    ) tx ON true
     WHERE (r.property_id = ${property.id}
         OR (${isOwner} AND r.landlord_id = ${landlordId}))
       AND t.id IS NOT NULL;
@@ -83,7 +86,10 @@ export async function generateMonthlyInvoices(input: {
   let updated = 0;
 
   for (const item of occupiedRooms) {
-    const rentUsd = Number(item.price_usd) || Number(property.default_rent_usd) || 65;
+    const monthlyRentUsd = Number(item.price_usd) || Number(property.default_rent_usd) || 65;
+    // A tenant who moved in mid-month pays only for the days they have the room.
+    const proration = prorateMonthlyRent(monthlyRentUsd, month, item.tenancy_start);
+    const rentUsd = proration.rentUsd;
     const rentKhr = rentUsd * exRate;
     // The property may bill the first invoice as rent only; utilities start
     // from the next month. Default (unset) is to include them.
@@ -95,6 +101,15 @@ export async function generateMonthlyInvoices(input: {
     const totalKhr = rentKhr + elCostKhr + wtCostKhr + garbageKhr + fixedFeesUsd * exRate;
     const totalUsd = Math.round((totalKhr / exRate) * 100) / 100;
     const invNum = invoiceNumberFor(property.id, item.room_id, month);
+    const notes =
+      [
+        fixedFeesNote,
+        proration.prorated
+          ? `Rent prorated: ${proration.billableDays}/${proration.daysInMonth} days`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" | ") || null;
 
     const upserted = await sql`
       INSERT INTO invoices (
@@ -145,7 +160,7 @@ export async function generateMonthlyInvoices(input: {
         'pending',
         'Pending',
         ${dueDate},
-        ${fixedFeesNote}
+        ${notes}
       )
       ON CONFLICT (room_id, month_year) DO UPDATE SET
         room_rent_usd = EXCLUDED.room_rent_usd,
