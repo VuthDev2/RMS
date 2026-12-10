@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { currentBillingMonth, recentBillingMonths } from '@/lib/billing';
-import { Receipt, Plus, DollarSign, TrendingDown, TrendingUp, Zap, Droplets, Wrench, Trash2, Calendar, Building2, Search, Filter, CheckCircle2, FileText, Download } from 'lucide-react';
+import { Receipt, Plus, DollarSign, TrendingDown, TrendingUp, Zap, Droplets, Wrench, Trash2, Calendar, Building2, Search, CheckCircle2, FileText, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
@@ -73,8 +73,7 @@ export function ExpensesManagement() {
   // Available Rooms for Room-specific expenses
   const [rooms, setRooms] = useState<{ id: string; room_number: string }[]>([]);
 
-  const fetchExpenses = () => {
-    setLoading(true);
+  const fetchExpenses = useCallback(() => {
     fetch(`/api/expenses?month=${month}`)
       .then(res => res.json())
       .then(data => {
@@ -85,11 +84,11 @@ export function ExpensesManagement() {
       })
       .catch(console.error)
       .finally(() => setLoading(false));
-  };
+  }, [month]);
 
   useEffect(() => {
     fetchExpenses();
-  }, [month]);
+  }, [fetchExpenses]);
 
   useEffect(() => {
     fetch('/api/rooms')
@@ -120,6 +119,7 @@ export function ExpensesManagement() {
     try {
       const res = await fetch(`/api/expenses/${id}`, { method: 'DELETE' });
       if (res.ok) {
+        setLoading(true);
         fetchExpenses();
         toast.success(isKh ? 'បានលុបការចំណាយ' : 'Expense deleted');
       } else {
@@ -155,6 +155,7 @@ export function ExpensesManagement() {
         setFormDescription('');
         setFormAmountUsd('');
         setFormRoomId('');
+        setLoading(true);
         fetchExpenses();
         toast.success(isKh ? 'បានកត់ត្រាការចំណាយ' : 'Expense recorded');
       } else {

@@ -14,7 +14,7 @@ next.user-config.*
 # Common ignores
 node_modules/
 .next/
-.next-verify/cache/
+.next-verify/
 .DS_Store
 
 # Build artifacts & env

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { currentBillingMonth } from '@/lib/billing';
 import { loadPortalLinks, getPortalLink } from '@/lib/portal/links';
 import Link from 'next/link';
@@ -71,9 +71,9 @@ function formatLocalizedName(rawName: string | undefined | null, isKh: boolean):
 }
 
 export function RoomsManagement({
-  title,
-  description,
-  rooms: initialRooms
+  title: _title,
+  description: _description,
+  rooms: _initialRooms
 }: {
   title?: string;
   description?: string;
@@ -156,8 +156,7 @@ export function RoomsManagement({
     };
   }, [propertyId]);
 
-  const fetchRooms = () => {
-    setLoading(true);
+  const fetchRooms = useCallback(() => {
     fetch('/api/rooms')
       .then(res => res.json())
       .then(data => {
@@ -205,20 +204,22 @@ export function RoomsManagement({
       })
       .catch(console.error)
       .finally(() => setLoading(false));
-  };
+  }, [exchangeRate]);
 
   useEffect(() => {
     fetchRooms();
-    const handleUpdate = () => fetchRooms();
+    const handleUpdate = () => {
+      setLoading(true);
+      fetchRooms();
+    };
     window.addEventListener('room-updated', handleUpdate);
     return () => window.removeEventListener('room-updated', handleUpdate);
-  }, []);
+  }, [fetchRooms]);
 
   // Real invoice history for the open room's History tab.
   useEffect(() => {
     if (!room360Modal || room360Tab !== 'history') return;
     let cancelled = false;
-    setHistoryLoading(true);
     fetch(`/api/invoices?roomId=${encodeURIComponent(room360Modal.id)}`)
       .then((res) => res.json())
       .then((data) => {
@@ -324,7 +325,7 @@ export function RoomsManagement({
       totalKwh,
       totalWater
     };
-  }, [rooms]);
+  }, [rooms, exchangeRate]);
 
   // Handle Mark as Paid
   const handleTogglePaid = async (room: RoomRecord) => {
@@ -437,6 +438,7 @@ export function RoomsManagement({
 
       if (res.ok) {
         setIsAddRoomOpen(false);
+        setLoading(true);
         fetchRooms();
         toast.success(editRoomModal
           ? (language === 'kh' ? 'បានធ្វើបច្ចុប្បន្នភាពបន្ទប់' : 'Room updated')
@@ -478,6 +480,7 @@ export function RoomsManagement({
         setCheckinName('');
         setCheckinPhone('');
         setCheckinTelegram('');
+        setLoading(true);
         fetchRooms();
         toast.success(language === 'kh' ? 'បានចុះឈ្មោះអ្នកជួលថ្មី' : 'Tenant checked in');
       }
@@ -802,6 +805,7 @@ Thank you!`;
 
       if (res.ok) {
         setQuickMeterRoom(null);
+        setLoading(true);
         fetchRooms();
         toast.success(language === 'kh' ? 'បានរក្សាទុកការអានម៉ែត្រ' : 'Meter reading saved');
       }
@@ -845,6 +849,7 @@ Thank you!`;
       });
       if (res.ok) {
         setMoveOutModalRoom(null);
+        setLoading(true);
         fetchRooms();
         window.dispatchEvent(new Event('resident-updated'));
         toast.success(language === 'kh' ? 'បានបញ្ចប់កិច្ចសន្យា និងរើចេញរួចរាល់' : 'Checkout completed');
@@ -1595,7 +1600,11 @@ Thank you!`;
                 ].map((tab) => (
                   <button
                     key={tab.id}
-                    onClick={() => setRoom360Tab(tab.id as any)}
+                    onClick={() => {
+                      const nextTab = tab.id as 'resident' | 'utilities' | 'invoice' | 'history';
+                      setRoom360Tab(nextTab);
+                      if (nextTab === 'history') setHistoryLoading(true);
+                    }}
                     className={cn(
                       "flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer",
                       room360Tab === tab.id
@@ -2061,6 +2070,7 @@ Thank you!`;
                 <div className="flex justify-center py-1">
                   <div className="size-36 bg-white p-2 rounded-xl shadow-xs border border-border/80 flex items-center justify-center">
                     {abaAccountNumber ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- QR codes must be pixel-exact; the image optimizer can resize them out of scannability.
                       <img
                         src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=https://checkout.payway.com.kh/khqr?acc=${encodeURIComponent(abaAccountNumber.replace(/\s/g, ''))}&amt=${invoiceModalRoom.invoiceTotalUsd}&cur=USD`}
                         alt="ABA KHQR"
@@ -2718,6 +2728,7 @@ Thank you!`;
                   {/* QR Code Container */}
                   <div className="flex flex-col items-center justify-center py-1">
                     <div className="p-3 bg-white rounded-xl border-2 border-foreground/90 shadow-xs inline-block">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- QR codes must be pixel-exact; the image optimizer can resize them out of scannability. */}
                       <img
                         src={qrUrl}
                         alt={`Room ${doorQrModalRoom.roomNumber} QR Code`}

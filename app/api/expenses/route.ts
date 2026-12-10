@@ -86,7 +86,7 @@ export async function GET(req: Request) {
         count: expenses.length,
       }
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error fetching expenses:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
@@ -167,7 +167,7 @@ export async function POST(req: Request) {
       expense: inserted[0],
       message: "Expense recorded successfully",
     }, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error creating expense:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

@@ -449,6 +449,7 @@ export function TenantPortalView({ data }: { data: PortalData }) {
             <div className="p-4 rounded-xl border border-border bg-muted/20 flex flex-col sm:flex-row items-center gap-5">
               <div className="w-36 h-40 rounded-xl bg-white p-2.5 border border-rose-500/20 shadow-sm flex flex-col items-center justify-between shrink-0">
                 <div className="w-full bg-[#E1251B] text-white text-micro font-black tracking-widest text-center py-0.5 rounded-sm">KHQR</div>
+                {/* eslint-disable-next-line @next/next/no-img-element -- QR codes must be pixel-exact; the image optimizer can resize them out of scannability. */}
                 <img
                   src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(`ABA:${data.property.abaAccountNumber}`)}`}
                   alt="ABA payment QR"

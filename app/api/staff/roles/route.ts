@@ -34,7 +34,7 @@ export async function POST(req: Request) {
     `;
 
     return NextResponse.json({ success: true, role: created[0] }, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error creating role:", error);
     return NextResponse.json({ success: false, error: "Failed to create role" }, { status: 500 });
   }
@@ -59,7 +59,7 @@ export async function DELETE(req: Request) {
       WHERE id = ${roleId} AND property_id = ${landlord.property.id};
     `;
     return NextResponse.json({ success: true });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error deleting role:", error);
     return NextResponse.json({ success: false, error: "Failed to delete role" }, { status: 500 });
   }

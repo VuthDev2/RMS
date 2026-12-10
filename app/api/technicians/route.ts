@@ -20,7 +20,7 @@ export async function GET() {
     `;
 
     return NextResponse.json({ success: true, technicians });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error loading technicians:", error);
     return NextResponse.json({ success: false, error: "Failed to load technicians" }, { status: 500 });
   }
@@ -81,7 +81,7 @@ export async function POST(req: Request) {
     `;
 
     return NextResponse.json({ success: true, technician: created[0] });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error creating technician:", error);
     return NextResponse.json({ success: false, error: "Failed to save technician" }, { status: 500 });
   }

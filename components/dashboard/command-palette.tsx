@@ -33,7 +33,7 @@ interface CommandItem {
   keywords?: string[];
 }
 
-export function CommandPalette({ open, onOpenChange, role = 'admin' }: CommandPaletteProps) {
+export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const router = useRouter();
   const { language, toggleLanguage } = useLanguage();
   const { theme, setTheme } = useTheme();
@@ -46,13 +46,22 @@ export function CommandPalette({ open, onOpenChange, role = 'admin' }: CommandPa
 
   const base = '/dashboard';
 
-  // Focus input when opened
-  useEffect(() => {
+  // Reset the search whenever the palette opens, adjusting state during render
+  // (the React-endorsed alternative to a setState effect) and then focus it.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setQuery('');
       setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 50);
     }
+  }
+
+  // Focus input when opened
+  useEffect(() => {
+    if (!open) return;
+    const focusTimer = setTimeout(() => inputRef.current?.focus(), 50);
+    return () => clearTimeout(focusTimer);
   }, [open]);
 
   // Real rooms and tenants, loaded when the palette opens.
@@ -267,11 +276,6 @@ export function CommandPalette({ open, onOpenChange, role = 'admin' }: CommandPa
     });
   }, [items, query]);
 
-  // Reset selection index when query changes
-  useEffect(() => {
-    setSelectedIndex(0);
-  }, [query]);
-
   // Keyboard navigation
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
@@ -311,14 +315,20 @@ export function CommandPalette({ open, onOpenChange, role = 'admin' }: CommandPa
           <input
             ref={inputRef}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSelectedIndex(0);
+            }}
             onKeyDown={handleKeyDown}
             placeholder={isKh ? 'វាយស្វែងរកបន្ទប់, ឈ្មោះអ្នកជួល, លេខទូរស័ព្ទ, ឬទំព័រ...' : 'Search rooms, tenants, phone, or pages...'}
             className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none font-medium h-full"
           />
           {query ? (
             <button
-              onClick={() => setQuery('')}
+              onClick={() => {
+                setQuery('');
+                setSelectedIndex(0);
+              }}
               className="size-6 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer mr-1.5"
             >
               <X className="size-3.5" />

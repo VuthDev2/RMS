@@ -3,6 +3,15 @@ import { sql } from "@/lib/neon/db";
 import { getCurrentLandlord } from "@/lib/auth/landlord";
 import { applyPaymentToInvoice } from "@/lib/payments";
 
+interface PaymentAlertRow {
+  id: string;
+  property_id: string;
+  invoice_id: string | null;
+  amount_usd: number | string | null;
+  amount_khr: number | string | null;
+  status: string;
+}
+
 // PATCH /api/payments/alerts/[alertId]
 // Body: { invoiceId } to settle an invoice by hand, or { ignore: true }.
 export async function PATCH(
@@ -27,7 +36,7 @@ export async function PATCH(
         AND (${landlord.modules === null} OR p.id = ${landlord.property.id})
       LIMIT 1;
     `;
-    const alert = alerts[0] as any;
+    const alert = alerts[0] as PaymentAlertRow | undefined;
     if (!alert) {
       return NextResponse.json({ success: false, error: "Payment not found" }, { status: 404 });
     }
@@ -75,7 +84,7 @@ export async function PATCH(
     `;
 
     return NextResponse.json({ success: true, status: "matched", invoiceId });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error matching payment alert:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

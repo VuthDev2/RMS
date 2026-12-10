@@ -101,7 +101,7 @@ export async function PATCH(req: Request, { params }: Params) {
       ticket: updated[0],
       message: "Maintenance request updated successfully",
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error updating maintenance request:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
@@ -129,7 +129,7 @@ export async function DELETE(req: Request, { params }: Params) {
     }
 
     return NextResponse.json({ success: true, message: "Maintenance request deleted successfully" });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error deleting maintenance request:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentLandlord } from "@/lib/auth/landlord";
 import { sql } from "@/lib/neon/db";
+import { getErrorMessage } from "@/lib/utils";
 
 export async function GET() {
   const landlord = await getCurrentLandlord("settings");
@@ -30,7 +31,7 @@ export async function GET() {
       isOwner: landlord.modules === null,
       propertyId: landlord.property.id,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error loading staff:", error);
     return NextResponse.json({ success: false, error: "Failed to load staff" }, { status: 500 });
   }
@@ -63,8 +64,8 @@ export async function POST(req: Request) {
     `;
 
     return NextResponse.json({ success: true, member: created[0] }, { status: 201 });
-  } catch (error: any) {
-    if (String(error?.message || "").includes("staff_members_property_email_idx")) {
+  } catch (error) {
+    if (getErrorMessage(error).includes("staff_members_property_email_idx")) {
       return NextResponse.json({ success: false, error: "That email is already on the team" }, { status: 409 });
     }
     console.error("Error creating staff member:", error);

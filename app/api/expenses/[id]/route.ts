@@ -27,7 +27,7 @@ export async function DELETE(
     }
 
     return NextResponse.json({ success: true, message: "Expense deleted successfully" });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error deleting expense:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

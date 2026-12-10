@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Loader2, Mail, Lock, User, Building } from 'lucide-react';
 import { AuthLayout, AuthLink } from '@/components/auth/auth-layout';
@@ -14,24 +14,29 @@ import { useLanguage } from '@/contexts/language-context';
 import { authCopy } from '@/lib/i18n/auth';
 
 export default function SignupPage() {
-  const router = useRouter();
-  const [formData, setFormData] = useState({
+  return (
+    <Suspense fallback={null}>
+      <SignupPageContent />
+    </Suspense>
+  );
+}
+
+function SignupPageContent() {
+  // Invitation links arrive as /signup?email=staff@example.com. Reading the
+  // param during render gives the field its value immediately, and the Suspense
+  // boundary above keeps prerendering from baking in an empty address.
+  const searchParams = useSearchParams();
+  const [formData, setFormData] = useState(() => ({
     name: '',
-    email: '',
+    email: searchParams.get('email') ?? '',
     dorm: '',
     password: '',
     confirmPassword: '',
-  });
+  }));
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const { language } = useLanguage();
   const copy = authCopy[language];
-
-  // Invitation links arrive as /signup?email=staff@example.com
-  useEffect(() => {
-    const invited = new URLSearchParams(window.location.search).get('email');
-    if (invited) setFormData((prev) => (prev.email ? prev : { ...prev, email: invited }));
-  }, []);
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,7 +52,7 @@ export default function SignupPage() {
     setError('');
 
     try {
-      const { data, error: authError } = await authClient.signUp.email({
+      const { error: authError } = await authClient.signUp.email({
         email: formData.email,
         password: formData.password,
         name: formData.name,

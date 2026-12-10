@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/neon/db";
-import { generateMonthlyInvoices } from "@/lib/billing/generate";
+import { generateMonthlyInvoices, type BillingProperty } from "@/lib/billing/generate";
 import { isAuthorizedCron, todayIn } from "@/lib/automation";
 
 /**
@@ -49,8 +49,8 @@ export async function GET(req: Request) {
       if (row.length === 0) continue;
 
       const generated = await generateMonthlyInvoices({
-        property: row[0] as any,
-        landlordId: row[0].landlord_id as string,
+        property: row[0] as BillingProperty,
+        landlordId: String(row[0].landlord_id),
         month,
         isOwner: true,
       });
@@ -73,7 +73,7 @@ export async function GET(req: Request) {
       due: due.length,
       results,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error running scheduled billing:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

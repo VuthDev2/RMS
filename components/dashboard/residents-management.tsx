@@ -1,7 +1,7 @@
 'use client';
 
-import { Search, Filter, Grid3x3, List, Download, ChevronLeft, ChevronRight, Users, Mail, Phone, AlertCircle, CheckCircle2, Edit2, Trash2, MoreHorizontal, Activity, UserPlus, Wallet, Plus, X, Printer } from 'lucide-react';
-import React, { useState, useMemo, useEffect } from 'react';
+import { Search, Grid3x3, List, Download, ChevronLeft, ChevronRight, Users, Mail, Phone, AlertCircle, CheckCircle2, Edit2, Trash2, MoreHorizontal, Activity, UserPlus, Wallet, Plus, X, Printer } from 'lucide-react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
@@ -77,7 +77,7 @@ function formatLocalizedName(rawName: string | undefined | null, isKh: boolean):
   return rawName.replace(/\s*\([^)]*\)/g, '').trim();
 }
 
-export function ResidentsManagement({ title, description, residents = [] }: ResidentsManagementProps) {
+export function ResidentsManagement({ title: _title, description: _description, residents = [] }: ResidentsManagementProps) {
   const { openModal } = useModal();
   const { t, language } = useLanguage();
   const isKh = language === 'kh';
@@ -100,8 +100,7 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
   const [submittingSettlement, setSubmittingSettlement] = useState(false);
   const [statement, setStatement] = useState<any>(null);
 
-  const fetchResidents = () => {
-    setLoading(true);
+  const fetchResidents = useCallback(() => {
     fetch('/api/residents')
       .then(res => res.json())
       .then(data => {
@@ -126,7 +125,7 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
       })
       .catch(console.error)
       .finally(() => setLoading(false));
-  };
+  }, [isKh]);
 
   const handleMoveOut = async (tenantId: string, name: string) => {
     setSettlementTenant({ id: tenantId, name });
@@ -178,6 +177,7 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
       const data = await res.json();
       if (data.success) {
         setStatement(data.statement);
+        setLoading(true);
         fetchResidents();
         window.dispatchEvent(new Event('room-updated'));
         window.dispatchEvent(new Event('invoice-updated'));
@@ -220,10 +220,13 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
 
   useEffect(() => {
     fetchResidents();
-    const handleUpdate = () => fetchResidents();
+    const handleUpdate = () => {
+      setLoading(true);
+      fetchResidents();
+    };
     window.addEventListener('resident-updated', handleUpdate);
     return () => window.removeEventListener('resident-updated', handleUpdate);
-  }, []);
+  }, [fetchResidents]);
 
   // Extract unique values
   const floors = useMemo(() => [...new Set(residentList.map(r => r.floor))].sort((a, b) => parseInt(a) - parseInt(b)), [residentList]);
@@ -267,15 +270,6 @@ export function ResidentsManagement({ title, description, residents = [] }: Resi
       case 'Moving-Out': return 'bg-orange-500/10 text-orange-600';
       case 'Inactive': return 'bg-muted text-muted-foreground';
       default: return 'bg-blue-500/10 text-blue-600';
-    }
-  };
-
-  const getPaymentColor = (status: Resident['paymentStatus']) => {
-    switch (status) {
-      case 'Paid': return 'bg-emerald-500/10 text-emerald-600';
-      case 'Pending': return 'bg-amber-500/10 text-amber-600';
-      case 'Overdue': return 'bg-rose-500/10 text-rose-600';
-      default: return 'bg-muted text-muted-foreground';
     }
   };
 

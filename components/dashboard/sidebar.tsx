@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/tooltip";
 import { authClient } from '@/lib/auth/client';
 import { useLanguage } from '@/contexts/language-context';
+import { useHydrated } from '@/hooks/use-hydrated';
 
 interface SidebarProps {
   role: 'admin' | 'tenant' | 'chef';
@@ -27,7 +28,7 @@ interface SidebarProps {
 
 export function Sidebar({
   role,
-  tier = 'normal',
+  tier: _tier = 'normal',
   isCollapsed: controlledCollapsed,
   onToggleCollapse,
   mobileOpen = false,
@@ -36,8 +37,16 @@ export function Sidebar({
   const pathname = usePathname();
   const { t, language } = useLanguage();
   const isKh = language === 'kh';
-  const [internalCollapsed, setInternalCollapsed] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const [internalCollapsed, setInternalCollapsed] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const saved = localStorage.getItem('sidebar-collapsed');
+      return saved !== null ? Boolean(JSON.parse(saved)) : false;
+    } catch {
+      return false;
+    }
+  });
+  const mounted = useHydrated();
   const [scope, setScope] = useState<{ isOwner: boolean; modules: string[] | null } | null>(null);
 
   useEffect(() => {
@@ -87,10 +96,6 @@ export function Sidebar({
     };
   }, []);
 
-  useEffect(() => {
-    setIsHovered(false);
-  }, [isCollapsed]);
-
   const isExpanded = !isCollapsed || isHovered;
 
   const toggleSidebar = () => {
@@ -114,18 +119,6 @@ export function Sidebar({
     }
     window.location.href = '/login?logged_out=true';
   };
-
-  useEffect(() => {
-    setMounted(true);
-    if (controlledCollapsed === undefined) {
-      try {
-        const saved = localStorage.getItem('sidebar-collapsed');
-        if (saved !== null) {
-          setInternalCollapsed(JSON.parse(saved));
-        }
-      } catch (_) {}
-    }
-  }, [controlledCollapsed]);
 
   const base = '/dashboard';
 

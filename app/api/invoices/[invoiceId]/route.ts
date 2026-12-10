@@ -65,7 +65,7 @@ export async function GET(
       },
       payments,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error fetching invoice:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
@@ -220,7 +220,7 @@ export async function PATCH(
           ? `${voidedCount} payment(s) voided.`
           : "Invoice updated.",
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error updating invoice payment:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

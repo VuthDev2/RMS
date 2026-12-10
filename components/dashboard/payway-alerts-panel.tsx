@@ -38,24 +38,20 @@ export function PaywayAlertsPanel() {
   const [error, setError] = useState<string | null>(null);
   const [selection, setSelection] = useState<Record<string, string>>({});
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/payments/alerts');
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        setError(data?.error || 'Could not load payments.');
-        return;
-      }
-      setAlerts(data.alerts || []);
-      setOpenInvoices(data.openInvoices || []);
-      setConfigured(!!data.webhookConfigured);
-    } catch {
-      setError('Could not reach the server.');
-    } finally {
-      setLoading(false);
-    }
+  const load = useCallback(() => {
+    return fetch('/api/payments/alerts')
+      .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+      .then(({ ok, data }) => {
+        if (!ok || !data.success) {
+          setError(data?.error || 'Could not load payments.');
+          return;
+        }
+        setAlerts(data.alerts || []);
+        setOpenInvoices(data.openInvoices || []);
+        setConfigured(!!data.webhookConfigured);
+      })
+      .catch(() => setError('Could not reach the server.'))
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -76,6 +72,7 @@ export function PaywayAlertsPanel() {
         setError(data?.error || 'Could not update this payment.');
         return;
       }
+      setLoading(true);
       await load();
     } catch {
       setError('Could not reach the server.');

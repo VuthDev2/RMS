@@ -33,7 +33,7 @@ export async function GET(
     }
 
     return NextResponse.json({ success: true, settlement });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error building settlement preview:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

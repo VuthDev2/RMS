@@ -196,7 +196,7 @@ export async function GET() {
         waterRateKhr: property.water_rate_khr || 2000,
       },
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error in reports summary API:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

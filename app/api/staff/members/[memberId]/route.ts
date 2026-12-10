@@ -33,7 +33,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ member
       return NextResponse.json({ success: false, error: "Staff member not found" }, { status: 404 });
     }
     return NextResponse.json({ success: true, member: updated[0] });
-  } catch (err: any) {
+  } catch (err) {
     console.error("Error updating staff member:", err);
     return NextResponse.json({ success: false, error: "Failed to update staff member" }, { status: 500 });
   }
@@ -54,7 +54,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ memb
       return NextResponse.json({ success: false, error: "Staff member not found" }, { status: 404 });
     }
     return NextResponse.json({ success: true });
-  } catch (err: any) {
+  } catch (err) {
     console.error("Error removing staff member:", err);
     return NextResponse.json({ success: false, error: "Failed to remove staff member" }, { status: 500 });
   }

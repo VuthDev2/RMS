@@ -47,7 +47,7 @@ export async function GET() {
       success: true,
       tenants,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error fetching tenants:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
@@ -188,7 +188,7 @@ export async function POST(req: Request) {
       tenant: inserted[0],
       message: `Tenant ${fullName} registered successfully!`,
     }, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error registering tenant:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

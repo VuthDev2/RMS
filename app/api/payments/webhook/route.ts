@@ -57,7 +57,7 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ success: true, ...result }, { status: result.duplicate ? 200 : 201 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error handling payment webhook:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

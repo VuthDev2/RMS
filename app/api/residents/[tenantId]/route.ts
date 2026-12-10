@@ -95,7 +95,7 @@ export async function PUT(
       tenant: updated[0],
       message: "Tenant details updated successfully",
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error updating tenant:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
@@ -155,7 +155,7 @@ export async function DELETE(
       statement,
       message: "Tenant moved out and room marked as vacant successfully",
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error moving out tenant:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

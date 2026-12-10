@@ -3,6 +3,24 @@ import { sql } from "@/lib/neon/db";
 import { getCurrentLandlord } from "@/lib/auth/landlord";
 import { portalUrl } from "@/lib/portal/token";
 
+interface PortalPropertyRow {
+  id: string;
+  name: string;
+  phone: string | null;
+  address: string | null;
+  province: string | null;
+  khan: string | null;
+  sangkat: string | null;
+}
+
+interface PortalRoomRow {
+  id: string;
+  room_number: string;
+  floor: number | null;
+  room_type: string;
+  tenant_name: string | null;
+}
+
 // GET /api/portal/links?propertyId=... — signed tenant portal links for every
 // room of a property (used by the printable QR sheet).
 export async function GET(req: Request) {
@@ -47,7 +65,7 @@ export async function GET(req: Request) {
     `;
 
     const origin = new URL(req.url).origin;
-    const property = owned[0] as any;
+    const property = owned[0] as PortalPropertyRow;
 
     return NextResponse.json({
       success: true,
@@ -59,7 +77,7 @@ export async function GET(req: Request) {
           .filter(Boolean)
           .join(", "),
       },
-      links: (rooms as any[]).map((room) => ({
+      links: (rooms as PortalRoomRow[]).map((room) => ({
         roomId: room.id,
         roomNumber: room.room_number,
         floor: room.floor,
@@ -68,7 +86,7 @@ export async function GET(req: Request) {
         url: portalUrl(origin, propertyId, room.id, room.room_number),
       })),
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error building portal links:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

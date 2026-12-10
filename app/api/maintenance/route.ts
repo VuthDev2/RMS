@@ -133,7 +133,7 @@ export async function GET(req: Request) {
         totalCostKhr: Math.round(totalCostUsd * (property.exchange_rate || 4100)),
       }
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error fetching maintenance requests:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
@@ -230,7 +230,7 @@ export async function POST(req: Request) {
       request: inserted[0],
       message: "Maintenance request created successfully",
     }, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error creating maintenance request:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

@@ -141,7 +141,6 @@ export function Header({
 
       const unpaid = data?.financials?.unpaidInvoicesCount ?? 0;
       const openTickets = data?.maintenance?.pendingCount ?? 0;
-      const settingsHref = `/dashboard/settings`;
 
       openModal({
         id: 'notifications',

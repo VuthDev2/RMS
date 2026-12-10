@@ -125,7 +125,7 @@ export async function POST(req: Request) {
       success: true,
       invoice: refreshed[0] ?? result[0],
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error creating invoice:", error);
     return NextResponse.json(
       { success: false, error: "Internal server error" },

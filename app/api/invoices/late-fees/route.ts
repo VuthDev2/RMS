@@ -83,7 +83,7 @@ export async function POST() {
           ? `Late fees applied to ${applied} invoice(s), $${totalUsd.toFixed(2)} total.`
           : "No invoices were eligible for a late fee.",
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error applying late fees:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

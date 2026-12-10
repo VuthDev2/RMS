@@ -4,6 +4,20 @@ import { getCurrentLandlord } from "@/lib/auth/landlord";
 
 export type AgingBucket = "current" | "1-30" | "31-60" | "61-90" | "90+";
 
+/** Raw SQL row: numeric columns arrive as strings from Postgres. */
+interface AgingRowInput {
+  id: string;
+  invoice_number: string;
+  room_number: string;
+  tenant_name: string;
+  tenant_phone: string | null;
+  month_year: string;
+  due_date: string | null;
+  days_past_due: number | string | null;
+  balance_usd: number | string | null;
+  balance_khr: number | string | null;
+}
+
 export interface AgingRow {
   invoiceId: string;
   invoiceNumber: string;
@@ -73,7 +87,7 @@ export async function GET() {
       "90+": { count: 0, totalUsd: 0, totalKhr: 0 },
     };
 
-    const agingRows: AgingRow[] = (rows as any[]).map((row) => {
+    const agingRows: AgingRow[] = (rows as AgingRowInput[]).map((row) => {
       const daysPastDue = Number(row.days_past_due) || 0;
       const bucket = bucketFor(daysPastDue);
       const balanceUsd = Number(row.balance_usd) || 0;
@@ -120,7 +134,7 @@ export async function GET() {
         overdueUsd,
       },
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error building aging report:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

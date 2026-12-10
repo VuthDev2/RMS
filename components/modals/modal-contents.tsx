@@ -679,7 +679,7 @@ export function ResidentFormContent({ mode = 'create', residentName }: ResidentF
   const [roomId, setRoomId] = useState('');
   const [nationalId, setNationalId] = useState('');
   const [emergencyContact, setEmergencyContact] = useState('');
-  const [nationality, setNationality] = useState('Cambodian');
+  const [nationality] = useState('Cambodian');
 
   useEffect(() => {
     fetch('/api/rooms')

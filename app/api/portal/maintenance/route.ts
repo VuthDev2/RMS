@@ -85,7 +85,7 @@ export async function POST(req: Request) {
     `;
 
     return NextResponse.json({ success: true, request: inserted[0] }, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error creating portal maintenance request:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

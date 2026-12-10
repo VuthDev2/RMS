@@ -36,7 +36,6 @@ export function ReportsContent() {
   const [loading, setLoading] = useState(true);
 
   const fetchReports = () => {
-    setLoading(true);
     fetch('/api/reports/summary')
       .then(res => res.json())
       .then(data => {
@@ -67,7 +66,7 @@ export function ReportsContent() {
     fetchReports();
   }, []);
 
-  const handleExport = (format: string) => {
+  const handleExport = (_format: string) => {
     // Generate real CSV with UTF-8 BOM for perfect Excel compatibility with Khmer script
     const headers = [
       isKh ? "ខែ" : "Month",

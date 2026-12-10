@@ -54,7 +54,7 @@ const MODULES = [
   { id: 'settings', en: 'Settings', kh: 'ការកំណត់' },
 ];
 
-export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; role?: string }) {
+export function StaffContent({ tier: _tier = 'pro', role: _role = 'admin' }: { tier?: string; role?: string }) {
   const { language } = useLanguage();
   const confirm = useConfirm();
   const isKh = language === 'kh';
@@ -76,21 +76,19 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
   const [roleName, setRoleName] = useState('');
   const [roleModules, setRoleModules] = useState<string[]>(['rooms', 'residents', 'maintenance']);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await fetch('/api/staff');
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load team');
-      setRoles((data.roles || []).map((r: any) => ({ ...r, modules: r.modules || [] })));
-      setMembers(data.members || []);
-      setIsOwner(data.isOwner !== false);
-    } catch (err: any) {
-      setError(err?.message || 'Failed to load team');
-    } finally {
-      setLoading(false);
-    }
+  const load = useCallback(() => {
+    return fetch('/api/staff')
+      .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+      .then(({ ok, data }) => {
+        if (!ok || !data.success) throw new Error(data.error || 'Failed to load team');
+        setRoles((data.roles || []).map((role: { modules?: string[] }) => ({ ...role, modules: role.modules || [] })));
+        setMembers(data.members || []);
+        setIsOwner(data.isOwner !== false);
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : 'Failed to load team');
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -120,6 +118,7 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
       setRoleName('');
       setRoleModules(['rooms', 'residents', 'maintenance']);
       setShowRoleForm(false);
+      setLoading(true);
       await load();
       toast.success(isKh ? 'បានបង្កើតតួនាទីថ្មី' : 'Role created');
     } catch (err: any) {
@@ -145,6 +144,7 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
       setPhone('');
       setRoleId('');
       setShowMemberForm(false);
+      setLoading(true);
       await load();
       toast.success(isKh ? 'បានបន្ថែមសមាជិកក្រុម' : 'Team member added');
     } catch (err: any) {
@@ -161,6 +161,7 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
       body: JSON.stringify(payload),
     });
     if (res.ok) {
+      setLoading(true);
       await load();
       toast.success(isKh ? 'បានធ្វើបច្ចុប្បន្នភាព' : 'Changes saved');
     } else {
@@ -193,6 +194,7 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
     if (!ok) return;
     const res = await fetch(`/api/staff/members/${id}`, { method: 'DELETE' });
     if (res.ok) {
+      setLoading(true);
       await load();
       toast.success(isKh ? 'បានលុបសមាជិក' : 'Member removed');
     } else {
@@ -213,6 +215,7 @@ export function StaffContent({ tier = 'pro', role = 'admin' }: { tier?: string; 
     if (!ok) return;
     const res = await fetch(`/api/staff/roles?roleId=${id}`, { method: 'DELETE' });
     if (res.ok) {
+      setLoading(true);
       await load();
       toast.success(isKh ? 'បានលុបតួនាទី' : 'Role deleted');
     } else {

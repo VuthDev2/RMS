@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, ReactNode, useSyncExternalStore } from 'react';
 import { Language, Translations, translations } from '@/lib/i18n/translations';
 
 interface LanguageContextType {
@@ -14,22 +14,36 @@ interface LanguageContextType {
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 const STORAGE_KEY = 'bontob_language';
+const LANGUAGE_CHANGE_EVENT = 'bontob-language-change';
+
+function readStoredLanguage(): Language {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === 'kh' || saved === 'en') return saved;
+  } catch {
+    // localStorage can be blocked (private mode) — fall back to the default.
+  }
+  return 'kh';
+}
+
+function subscribeToLanguage(onChange: () => void) {
+  window.addEventListener('storage', onChange);
+  window.addEventListener(LANGUAGE_CHANGE_EVENT, onChange);
+  return () => {
+    window.removeEventListener('storage', onChange);
+    window.removeEventListener(LANGUAGE_CHANGE_EVENT, onChange);
+  };
+}
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<Language>('kh');
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY) as Language | null;
-      if (saved && (saved === 'kh' || saved === 'en')) {
-        setLanguageState(saved);
-      }
-    } catch (_) {
-      // Ignore localStorage errors
-    }
-  }, []);
+  // Server render and the hydration pass always use the default; the stored
+  // choice is then read straight from localStorage. No mount effect, and no
+  // server/client markup mismatch.
+  const language = useSyncExternalStore<Language>(
+    subscribeToLanguage,
+    readStoredLanguage,
+    () => 'kh'
+  );
 
   // Keep the document language in sync so screen readers, spell-checkers and
   // the browser's font fallback match the copy actually being rendered.
@@ -37,14 +51,14 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = language === 'kh' ? 'km' : 'en';
   }, [language]);
 
-  const setLanguage = (lang: Language) => {
-    setLanguageState(lang);
+  const setLanguage = useCallback((lang: Language) => {
     try {
       localStorage.setItem(STORAGE_KEY, lang);
-    } catch (_) {
+    } catch {
       // Ignore
     }
-  };
+    window.dispatchEvent(new Event(LANGUAGE_CHANGE_EVENT));
+  }, []);
 
   const toggleLanguage = () => {
     const nextLang = language === 'kh' ? 'en' : 'kh';

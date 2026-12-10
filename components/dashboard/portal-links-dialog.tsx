@@ -36,24 +36,27 @@ export function PortalLinksDialog({
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    if (!propertyId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/portal/links?propertyId=${encodeURIComponent(propertyId)}`);
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        setError(data?.error || 'Could not build portal links.');
-        return;
-      }
-      setLinks(data.links || []);
-    } catch {
-      setError('Could not reach the server.');
-    } finally {
-      setLoading(false);
-    }
+  const load = useCallback(() => {
+    if (!propertyId) return Promise.resolve();
+    return fetch(`/api/portal/links?propertyId=${encodeURIComponent(propertyId)}`)
+      .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+      .then(({ ok, data }) => {
+        if (!ok || !data.success) {
+          setError(data?.error || 'Could not build portal links.');
+          return;
+        }
+        setLinks(data.links || []);
+      })
+      .catch(() => setError('Could not reach the server.'))
+      .finally(() => setLoading(false));
   }, [propertyId]);
+
+  // Opening the dialog flips its spinner during render, then the effect loads.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setLoading(true);
+  }
 
   useEffect(() => {
     if (open) load();
@@ -151,6 +154,7 @@ export function PortalLinksDialog({
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {links.map((link) => (
                 <div key={link.roomId} className="p-3 rounded-xl border border-border bg-background text-center space-y-1.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- QR codes must be pixel-exact; the image optimizer can resize them out of scannability. */}
                   <img
                     src={qrSrc(link.url, 150)}
                     alt={`QR code for room ${link.roomNumber}`}

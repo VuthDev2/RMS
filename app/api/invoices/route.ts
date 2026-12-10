@@ -5,6 +5,16 @@ import { currentBillingMonth, isBillingMonth } from "@/lib/billing";
 import { effectiveInvoiceStatus } from "@/lib/billing/invoice-status";
 import { generateMonthlyInvoices } from "@/lib/billing/generate";
 
+/** Columns shared by the room-history and month-list invoice queries. */
+interface InvoiceRow {
+  id: string;
+  invoice_number: string;
+  month_year: string;
+  status: string | null;
+  balance_usd: number | string | null;
+  due_date: string | null;
+}
+
 // GET /api/invoices?month=YYYY-MM
 export async function GET(req: Request) {
   try {
@@ -50,7 +60,7 @@ export async function GET(req: Request) {
 
       return NextResponse.json({
         success: true,
-        invoices: (history as any[]).map((invoice) => ({
+        invoices: (history as InvoiceRow[]).map((invoice) => ({
           ...invoice,
           effective_status: effectiveInvoiceStatus({
             status: invoice.status,
@@ -109,7 +119,7 @@ export async function GET(req: Request) {
       ORDER BY r.room_number ASC, inv.created_at DESC;
     `;
 
-    const derivedInvoices = (invoices as any[]).map((invoice) => ({
+    const derivedInvoices = (invoices as InvoiceRow[]).map((invoice) => ({
       ...invoice,
       effective_status: effectiveInvoiceStatus({
         status: invoice.status,
@@ -130,7 +140,7 @@ export async function GET(req: Request) {
       },
       property,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error fetching invoices:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
@@ -161,7 +171,7 @@ export async function POST(req: Request) {
       count: result.generated,
       updated: result.updated,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error bulk generating invoices:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

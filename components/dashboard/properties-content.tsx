@@ -61,7 +61,7 @@ function statusMeta(status: string) {
   return { label: 'Vacant', className: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:text-emerald-400' };
 }
 
-export function PropertiesContent({ tier = 'pro' }: { tier?: string }) {
+export function PropertiesContent({ tier: _tier = 'pro' }: { tier?: string }) {
   const { openModal } = useModal();
   const [activeTab, setActiveTab] = useState<'dormitories' | 'rooms'>('dormitories');
   const [selectedBuildingId, setSelectedBuildingId] = useState<string | null>(null);
@@ -74,23 +74,22 @@ export function PropertiesContent({ tier = 'pro' }: { tier?: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      setError(null);
-      const res = await fetch('/api/properties');
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        setError(data?.error || 'Could not load your properties.');
-        return;
-      }
-      setProperties(data.properties || []);
-      setRooms(data.rooms || []);
-    } catch (err) {
-      console.error(err);
-      setError('Could not reach the server.');
-    } finally {
-      setLoading(false);
-    }
+  const load = useCallback(() => {
+    return fetch('/api/properties')
+      .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+      .then(({ ok, data }) => {
+        if (!ok || !data.success) {
+          setError(data?.error || 'Could not load your properties.');
+          return;
+        }
+        setProperties(data.properties || []);
+        setRooms(data.rooms || []);
+      })
+      .catch((err) => {
+        console.error(err);
+        setError('Could not reach the server.');
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {

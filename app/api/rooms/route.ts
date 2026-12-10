@@ -4,6 +4,18 @@ import { getCurrentLandlord } from "@/lib/auth/landlord";
 import { currentBillingMonth, isBillingMonth } from "@/lib/billing";
 import { effectiveInvoiceStatus, effectiveRoomStatus } from "@/lib/billing/invoice-status";
 
+interface RoomRegistryRow {
+  id: string;
+  room_number: string;
+  floor: number | null;
+  price_usd: number | string;
+  room_type: string;
+  status: string | null;
+  tenant_id: string | null;
+  invoice_status: string | null;
+  invoice_balance_usd: number | string | null;
+}
+
 // GET /api/rooms?month=YYYY-MM
 export async function GET(req: Request) {
   try {
@@ -54,7 +66,7 @@ export async function GET(req: Request) {
     // Derive statuses instead of trusting stored fields: a room is occupied
     // because an active tenant is assigned, and an open invoice from a past
     // month is overdue.
-    const derivedRooms = (rooms as any[]).map((room) => ({
+    const derivedRooms = (rooms as RoomRegistryRow[]).map((room) => ({
       ...room,
       status: effectiveRoomStatus({
         storedStatus: room.status,
@@ -87,7 +99,7 @@ export async function GET(req: Request) {
         garbageFeeKhr: property.garbage_fee_khr || 5000,
       },
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error fetching rooms:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
@@ -160,7 +172,7 @@ export async function POST(req: Request) {
       room: inserted[0],
       message: `Room ${roomNumber} created successfully!`,
     }, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error creating room:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

@@ -84,7 +84,6 @@ export function FinanceContent() {
   const [copiedSingleRoom, setCopiedSingleRoom] = useState<string | null>(null);
 
   const fetchInvoices = () => {
-    setLoading(true);
     fetch(`/api/invoices?month=${currentBillingMonth()}`)
       .then(res => res.json())
       .then(data => {
@@ -154,13 +153,16 @@ export function FinanceContent() {
   }, []);
 
   // The receipt shows the ledger behind the invoice, not just a balance.
+  // Closing the receipt drops its ledger during render instead of in an effect.
+  if (!receiptModalInvoice && receiptPayments.length > 0) {
+    setReceiptPayments([]);
+  }
+
   useEffect(() => {
-    if (!receiptModalInvoice) {
-      setReceiptPayments([]);
-      return;
-    }
+    const receiptInvoiceId = receiptModalInvoice?.id;
+    if (!receiptInvoiceId) return;
     let cancelled = false;
-    fetch(`/api/invoices/${receiptModalInvoice.id}`)
+    fetch(`/api/invoices/${receiptInvoiceId}`)
       .then((res) => res.json())
       .then((data) => {
         if (!cancelled && data.success) setReceiptPayments(data.payments || []);
@@ -222,6 +224,7 @@ export function FinanceContent() {
       });
       const data = await res.json();
       if (data.success) {
+        setLoading(true);
         fetchInvoices();
         window.dispatchEvent(new Event('invoice-updated'));
       }
@@ -270,6 +273,7 @@ export function FinanceContent() {
           );
         }
         setPaymentModalInvoice(null);
+        setLoading(true);
         fetchInvoices();
         window.dispatchEvent(new Event('invoice-updated'));
       } else {
@@ -304,6 +308,7 @@ export function FinanceContent() {
             p.id === paymentId ? { ...p, voided_at: new Date().toISOString() } : p
           )
         );
+        setLoading(true);
         fetchInvoices();
         window.dispatchEvent(new Event('invoice-updated'));
       } else {

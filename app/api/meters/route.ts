@@ -109,7 +109,7 @@ export async function GET(req: Request) {
       },
       rooms: formattedRooms,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error fetching meters:", error);
     return NextResponse.json(
       { success: false, error: "Internal server error" },
@@ -138,7 +138,7 @@ export async function POST(req: Request) {
     }
 
     // Only readings for rooms owned by this landlord may be written.
-    const roomIds = [...new Set(readings.map((r: any) => String(r.roomId)))].filter(Boolean);
+    const roomIds = [...new Set(readings.map((r: { roomId?: unknown }) => String(r?.roomId)))].filter(Boolean);
     const invalidRoomId = roomIds.find(
       (id: string) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
     );
@@ -190,7 +190,7 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: true, message: "Readings saved successfully to Neon Postgres!" });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error saving meter readings:", error);
     return NextResponse.json(
       { success: false, error: "Internal server error" },

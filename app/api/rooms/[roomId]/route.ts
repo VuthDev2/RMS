@@ -55,7 +55,7 @@ export async function PUT(
       room: updated[0],
       message: "Room updated successfully",
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error updating room:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
@@ -112,7 +112,7 @@ export async function DELETE(
       success: true,
       message: "Room deleted successfully",
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error deleting room:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

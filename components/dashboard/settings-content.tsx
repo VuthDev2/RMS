@@ -31,12 +31,12 @@ function cleanLocalizedName(raw: string | undefined | null, isKh: boolean, defau
   return raw.replace(/\s*\([^)]*\)/g, '').trim();
 }
 
-export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps) {
+export function SettingsContent({ title: _title, tier: _tier = 'normal' }: SettingsContentProps) {
   const { t, language } = useLanguage();
   const isKh = language === 'kh';
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [fetching, setFetching] = useState(true);
+  const [, setFetching] = useState(true);
 
   // Property Details
   // Empty until the real property loads — no invented owner details.
@@ -50,7 +50,6 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
   const [street, setStreet] = useState('');
 
   // Banking Details
-  const [bankName, setBankName] = useState('ABA Bank');
   const [accountName, setAccountName] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
   const [exchangeRate, setExchangeRate] = useState('4100');
@@ -899,6 +898,7 @@ export function SettingsContent({ title, tier = 'normal' }: SettingsContentProps
                 </div>
                 <div className="flex justify-center py-1">
                   <div className="size-28 bg-white p-1 rounded-lg border border-border/80 flex items-center justify-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- QR codes must be pixel-exact; the image optimizer can resize them out of scannability. */}
                     <img
                       src={`https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=https://checkout.payway.com.kh/khqr?acc=${accountNumber.replace(/\s/g, '')}&name=${encodeURIComponent(accountName)}&cur=USD`}
                       alt="ABA KHQR"

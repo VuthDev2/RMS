@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { currentBillingMonth } from '@/lib/billing';
-import Link from 'next/link';
 import { Zap, Droplets, Search, CheckCircle2, Copy, Check, Building2, SlidersHorizontal, QrCode, DollarSign, RefreshCw, Save, Calendar, Send, FileCheck2, LayoutGrid, List, RotateCcw, Phone, Receipt } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
@@ -111,15 +110,14 @@ export function MetersManagement({
   const [copiedSlip, setCopiedSlip] = useState(false);
   const [copiedAccount, setCopiedAccount] = useState(false);
   const [showRateSettings, setShowRateSettings] = useState(false);
-  const [billingMonth, setBillingMonth] = useState(currentBillingMonth());
+  const [billingMonth] = useState(currentBillingMonth());
 
   // 1. Fetch live rooms and meter readings
-  const fetchMeters = async () => {
-    try {
-      setIsLoading(true);
-      const res = await fetch(`/api/meters?month=${billingMonth}`);
-      const data = await res.json();
-      if (data.success && data.rooms) {
+  const fetchMeters = useCallback(() => {
+    return fetch(`/api/meters?month=${billingMonth}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.rooms) {
         const mapped: RoomMeterRecord[] = data.rooms.map((r: any) => ({
           id: r.id,
           roomNumber: r.roomNumber.replace(/^Room\s*/i, ''),
@@ -157,17 +155,17 @@ export function MetersManagement({
           setGarbageRateKHR(data.rates.garbageFeeKhr || 4000);
           setExchangeRate(data.rates.exchangeRate || 4100);
         }
-      }
-    } catch (err) {
-      console.error('Failed to load meters:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load meters:', err);
+      })
+      .finally(() => setIsLoading(false));
+  }, [billingMonth, isKh]);
 
   useEffect(() => {
     fetchMeters();
-  }, [billingMonth]);
+  }, [fetchMeters]);
 
   // 2. Save property and rates settings
   const handleSavePropertySettings = async () => {
@@ -260,7 +258,7 @@ export function MetersManagement({
   };
 
   // Calculation helpers
-  const calculateBill = (record: RoomMeterRecord) => {
+  const calculateBill = useCallback((record: RoomMeterRecord) => {
     const electricityUsage = Math.max(0, record.electricity.newReading - record.electricity.oldReading);
     const waterUsage = Math.max(0, record.water.newReading - record.water.oldReading);
 
@@ -288,7 +286,7 @@ export function MetersManagement({
       totalBillUSD,
       totalBillKHR,
     };
-  };
+  }, [electricityRateKHR, waterRateKHR, garbageRateKHR, exchangeRate]);
 
   const handleReadingChange = (
     id: string,
@@ -418,7 +416,7 @@ export function MetersManagement({
       unpaidAmountUSD,
       paidAmountUSD,
     };
-  }, [records, electricityRateKHR, waterRateKHR, garbageRateKHR, exchangeRate]);
+  }, [records, calculateBill, exchangeRate]);
 
   // Pre-formatted polite Telegram message in Khmer / English
   const getTelegramSlipText = (record: RoomMeterRecord) => {
@@ -1391,6 +1389,7 @@ Thank you!`;
                 {propertyInfo.abaAccountNumber ? (
                   <div className="flex justify-center py-1">
                     <div className="size-36 bg-white p-2 rounded-xl shadow-xs border border-border/80 flex items-center justify-center">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- QR codes must be pixel-exact; the image optimizer can resize them out of scannability. */}
                       <img
                         src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=https://checkout.payway.com.kh/khqr?acc=${propertyInfo.abaAccountNumber.replace(/\s+/g, '')}&name=${encodeURIComponent(propertyInfo.abaAccountName)}&cur=USD&amt=${calculateBill(selectedRecord).totalBillUSD.toFixed(2)}`}
                         alt="ABA KHQR"

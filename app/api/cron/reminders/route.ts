@@ -19,7 +19,7 @@ export async function GET(req: Request) {
   try {
     const result = await sendDailyReminderDigests();
     return NextResponse.json({ success: true, ...result });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error sending reminder digests:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

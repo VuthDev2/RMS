@@ -23,7 +23,7 @@ export async function GET(req: Request) {
     });
 
     return NextResponse.json({ success: true, ...summary });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error in dashboard summary API:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

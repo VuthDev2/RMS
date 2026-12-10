@@ -71,7 +71,7 @@ export async function PATCH(
     }
 
     return NextResponse.json({ success: true, technician: updated[0] });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error updating technician:", error);
     return NextResponse.json({ success: false, error: "Failed to update technician" }, { status: 500 });
   }
@@ -101,7 +101,7 @@ export async function DELETE(
     }
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error deleting technician:", error);
     return NextResponse.json({ success: false, error: "Failed to delete technician" }, { status: 500 });
   }

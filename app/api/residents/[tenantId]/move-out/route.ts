@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentLandlord } from "@/lib/auth/landlord";
 import { activeTenancyForTenant, settleTenancy } from "@/lib/tenancy/settlement";
+import { getErrorMessage } from "@/lib/utils";
 
 /**
  * POST /api/residents/[tenantId]/move-out
@@ -70,9 +71,10 @@ export async function POST(
       statement,
       message: `Checked out. Refund $${statement.refundUsd.toFixed(2)}.`,
     });
-  } catch (error: any) {
-    if (String(error?.message || "").includes("Deductions exceed")) {
-      return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+  } catch (error) {
+    const message = getErrorMessage(error);
+    if (message.includes("Deductions exceed")) {
+      return NextResponse.json({ success: false, error: message }, { status: 400 });
     }
     console.error("Error settling tenancy:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });

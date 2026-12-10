@@ -72,7 +72,7 @@ export async function GET(req: Request) {
       counts,
       webhookConfigured: !!process.env.PAYWAY_WEBHOOK_SECRET,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error fetching payment alerts:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

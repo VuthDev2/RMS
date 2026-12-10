@@ -49,7 +49,7 @@ export async function POST(
       receiptNumber: result.receiptNumber,
       message: `Receipt ${result.receiptNumber} voided.`,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error voiding payment:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

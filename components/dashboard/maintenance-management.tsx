@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Wrench, Plus, AlertTriangle, Clock, CheckCircle2, Trash2, Search, Filter, DollarSign, Phone, User, Zap, Droplets, Key, Flame, Grid3x3, List, MoreHorizontal, Send, Copy, Users } from 'lucide-react';
+import { Wrench, Plus, AlertTriangle, Clock, CheckCircle2, Trash2, Search, DollarSign, Phone, User, Zap, Droplets, Key, Flame, Grid3x3, List, MoreHorizontal, Send, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
@@ -354,25 +354,6 @@ export function MaintenanceManagement() {
       })
       .catch(console.error);
   }, []);
-
-  const handleUpdateStatus = async (ticketId: string, nextStatus: string) => {
-    try {
-      const res = await fetch(`/api/maintenance/${ticketId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: nextStatus }),
-      });
-      if (res.ok) {
-        fetchTickets();
-        toast.success(isKh ? 'បានធ្វើបច្ចុប្បន្នភាពស្ថានភាព' : 'Status updated');
-      } else {
-        const data = await res.json().catch(() => ({}));
-        toast.error(data.error || (isKh ? 'មិនអាចធ្វើបច្ចុប្បន្នភាពបានទេ' : 'Could not update the ticket'));
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
 
   const handleOpenCompleteModal = (ticket: MaintenanceTicket) => {
     setCompleteModalTicket(ticket);

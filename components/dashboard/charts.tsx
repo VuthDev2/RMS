@@ -175,7 +175,7 @@ export function EfficiencyRadarChart({ data }: { data: any[] }) {
 
 export function DualBarComparisonChart({ data }: { data: any[] }) {
   const reduceMotion = useReducedMotion();
-  const { primary, muted, border, surface } = useChartColors();
+  const { primary, muted, border } = useChartColors();
 
   return (
     <ChartFrame label="Current value compared with target by period" className="h-full w-full">

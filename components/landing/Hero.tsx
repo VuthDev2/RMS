@@ -2,25 +2,21 @@
 
 import { useRef, useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { ArrowRight, Home, Zap, Play } from 'lucide-react';
 import { TypingHeadline } from './Typography';
 import { DriftingElement } from './DriftingElement';
-import { useModal } from '@/contexts/modal-context';
 import { useLanguage } from '@/contexts/language-context';
 import { marketingCopy } from '@/lib/i18n/marketing';
 
 export const Hero = () => {
-  const { openModal } = useModal();
   const { language } = useLanguage();
   const copy = marketingCopy[language];
   const containerRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isPlayingDemo, setIsPlayingDemo] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [isMuted, setIsMuted] = useState(true);
 
   const { scrollYProgress: heroScroll } = useScroll({
     target: containerRef,
@@ -36,51 +32,6 @@ export const Hero = () => {
       videoRef.current.playbackRate = 0.75;
     }
   }, [isPlayingDemo]);
-
-  const togglePlay = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (videoRef.current) {
-      if (videoRef.current.paused) {
-        videoRef.current.play();
-        setIsPaused(false);
-      } else {
-        videoRef.current.pause();
-        setIsPaused(true);
-      }
-    }
-  };
-
-  const skip = (e: React.MouseEvent, seconds: number) => {
-    e.stopPropagation();
-    if (videoRef.current) {
-      videoRef.current.currentTime += seconds;
-    }
-  };
-
-  const toggleMute = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (videoRef.current) {
-      videoRef.current.muted = !videoRef.current.muted;
-      setIsMuted(videoRef.current.muted);
-    }
-  };
-
-  const onTimeUpdate = () => {
-    if (videoRef.current) {
-      const p = (videoRef.current.currentTime / videoRef.current.duration) * 100;
-      setProgress(p);
-    }
-  };
-
-  const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
-    e.stopPropagation();
-    if (videoRef.current) {
-      const rect = e.currentTarget.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const percentage = x / rect.width;
-      videoRef.current.currentTime = percentage * videoRef.current.duration;
-    }
-  };
 
   return (
     <section ref={containerRef} className="relative h-screen flex items-center justify-center overflow-hidden bg-black">
@@ -103,7 +54,7 @@ export const Hero = () => {
               <video
                 ref={videoRef}
                 autoPlay
-                muted={isMuted}
+                muted
                 playsInline
                 loop
                 className="w-full h-full object-cover"
@@ -129,10 +80,13 @@ export const Hero = () => {
         style={{ scale: heroScale, opacity: isPlayingDemo ? 0 : heroOpacity }}
         className="absolute inset-0 z-0"
       >
-        <img
+        <Image
           src="/hero-bg.jpg"
           alt={copy.hero.title}
-          className="w-full h-full object-cover blur-[3px]"
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover blur-[3px]"
         />
         <div className="absolute inset-0 bg-black/50 dark:bg-black/70 backdrop-blur-[2px]" />
       </motion.div>

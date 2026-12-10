@@ -12,12 +12,25 @@ const eslintConfig = [
       // These components intentionally sync external state (localStorage, cookies,
       // viewport) into React state on mount.
       "react-hooks/set-state-in-effect": "warn",
+      // `_` is used as the conventional name for intentionally omitted bindings
+      // (destructuring rest patterns and unused callback parameters).
+      "@typescript-eslint/no-unused-vars": [
+        "warn",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          caughtErrorsIgnorePattern: "^_",
+          destructuredArrayIgnorePattern: "^_",
+        },
+      ],
     },
   },
   {
     ignores: [
       "node_modules/**",
       ".next/**",
+      ".next-verify/**",
+      ".github/modernize/**",
       "out/**",
       "build/**",
       "next-env.d.ts",

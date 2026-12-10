@@ -3,6 +3,24 @@ import { sql } from "@/lib/neon/db";
 import { getCurrentLandlord } from "@/lib/auth/landlord";
 import { effectiveRoomStatus } from "@/lib/billing/invoice-status";
 
+interface PropertyRoomRow {
+  id: string;
+  property_id: string;
+  room_number: string;
+  floor: number | null;
+  price_usd: number | string;
+  room_type: string;
+  stored_status: string | null;
+  tenant_id: string | null;
+  tenant_name: string | null;
+  tenant_phone: string | null;
+}
+
+interface FixedFeeInput {
+  label?: unknown;
+  amountUsd?: unknown;
+}
+
 // GET /api/properties
 // Returns every property owned by the signed-in landlord, with occupancy/
 // revenue stats, plus the flat room registry used by the asset page.
@@ -61,7 +79,7 @@ export async function GET() {
       ORDER BY p.created_at ASC, r.floor ASC, r.room_number ASC;
     `;
 
-    const derivedRooms = (rooms as any[]).map((room) => ({
+    const derivedRooms = (rooms as PropertyRoomRow[]).map((room) => ({
       ...room,
       status: effectiveRoomStatus({
         storedStatus: room.stored_status,
@@ -75,7 +93,7 @@ export async function GET() {
       properties,
       rooms: derivedRooms,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error fetching property:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
@@ -128,7 +146,7 @@ export async function POST(req: Request) {
     `;
 
     return NextResponse.json({ success: true, property: created[0] }, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error creating property:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
@@ -170,12 +188,12 @@ export async function PUT(req: Request) {
 
     // Recurring fixed fees (WiFi, parking, …) are stored as a small JSON list.
     const normalizedFees = Array.isArray(fixedFees)
-      ? fixedFees
-          .map((fee: any) => ({
+      ? (fixedFees as FixedFeeInput[])
+          .map((fee) => ({
             label: String(fee?.label ?? "").trim().slice(0, 60),
             amountUsd: Number(fee?.amountUsd),
           }))
-          .filter((fee: any) => fee.label && Number.isFinite(fee.amountUsd) && fee.amountUsd >= 0)
+          .filter((fee) => fee.label && Number.isFinite(fee.amountUsd) && fee.amountUsd >= 0)
       : null;
 
     const normalizedBillingDay =
@@ -233,7 +251,7 @@ export async function PUT(req: Request) {
       property: updated[0],
       message: "Property and utility rates updated successfully!",
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error updating property:", error);
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }

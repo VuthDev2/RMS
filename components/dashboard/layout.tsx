@@ -12,7 +12,17 @@ interface DashboardLayoutProps {
 }
 
 export function DashboardLayout({ children, role, tier = 'normal' }: DashboardLayoutProps) {
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  // Read the saved preference in the initializer: the sidebar renders a matching
+  // placeholder until hydration, so this cannot disagree with the server markup.
+  const [isCollapsed, setIsCollapsed] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const saved = localStorage.getItem('sidebar-collapsed');
+      return saved !== null ? Boolean(JSON.parse(saved)) : false;
+    } catch {
+      return false;
+    }
+  });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
@@ -55,15 +65,6 @@ export function DashboardLayout({ children, role, tier = 'normal' }: DashboardLa
     const mod = segment === 'staff' ? 'settings' : segment;
     if (!scope.modules.includes(mod)) router.replace(base);
   }, [pathname, role, scope, router]);
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('sidebar-collapsed');
-      if (saved !== null) {
-        setIsCollapsed(JSON.parse(saved));
-      }
-    } catch (_) {}
-  }, []);
 
   const toggleSidebar = () => {
     setIsCollapsed((prev) => {
