@@ -42,10 +42,11 @@ export async function POST() {
     const exRate = Number(property.exchange_rate) || 4100;
 
     const eligible = await sql`
-      SELECT id, total_usd, total_khr, COALESCE(balance_usd, total_usd) AS balance_usd
+      SELECT id, total_usd, total_khr,
+             COALESCE(balance_usd, CASE WHEN LOWER(status) = 'paid' THEN 0 ELSE total_usd END) AS balance_usd
       FROM invoices
       WHERE property_id = ${property.id}
-        AND COALESCE(balance_usd, total_usd) > 0.005
+        AND COALESCE(balance_usd, CASE WHEN LOWER(status) = 'paid' THEN 0 ELSE total_usd END) > 0.005
         AND late_fee_applied_at IS NULL
         AND COALESCE(due_date, (month_year || '-01')::date) + ${graceDays}::int < CURRENT_DATE;
     `;

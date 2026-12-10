@@ -53,13 +53,22 @@ export async function PATCH(req: Request, { params }: Params) {
       return NextResponse.json({ success: false, error: "Invalid actual cost" }, { status: 400 });
     }
 
+    // Validate before the UPDATE: a NaN would reach NUMERIC and fail the query.
+    let parsedEstimatedCost: number | null = null;
+    if (estimatedCost !== undefined) {
+      parsedEstimatedCost = Number.parseFloat(String(estimatedCost ?? 0));
+      if (!Number.isFinite(parsedEstimatedCost) || parsedEstimatedCost < 0) {
+        return NextResponse.json({ success: false, error: "Invalid estimated cost" }, { status: 400 });
+      }
+    }
+
     const updated = await sql`
       UPDATE maintenance_requests
       SET 
         status = COALESCE(${status}, status),
         priority = COALESCE(${priority}, priority),
         actual_cost = ${parsedActualCost},
-        estimated_cost = CASE WHEN ${estimatedCost !== undefined} THEN ${parseFloat(estimatedCost || 0)} ELSE estimated_cost END,
+        estimated_cost = CASE WHEN ${parsedEstimatedCost !== null} THEN ${parsedEstimatedCost} ELSE estimated_cost END,
         technician_name = COALESCE(${technicianName ?? null}, technician_name),
         technician_phone = COALESCE(${technicianPhone ?? null}, technician_phone),
         scheduled_time = COALESCE(${scheduledTime ?? null}, scheduled_time),

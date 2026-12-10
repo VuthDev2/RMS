@@ -68,14 +68,14 @@ export async function GET() {
         -- string would shift it back a day in +07:00.
         to_char(COALESCE(inv.due_date, (inv.month_year || '-01')::date), 'YYYY-MM-DD') AS due_date,
         GREATEST(0, CURRENT_DATE - COALESCE(inv.due_date, (inv.month_year || '-01')::date))::int AS days_past_due,
-        COALESCE(inv.balance_usd, inv.total_usd) AS balance_usd,
-        COALESCE(inv.balance_khr, inv.total_khr) AS balance_khr
+        COALESCE(inv.balance_usd, CASE WHEN LOWER(inv.status) = 'paid' THEN 0 ELSE inv.total_usd END) AS balance_usd,
+        COALESCE(inv.balance_khr, CASE WHEN LOWER(inv.status) = 'paid' THEN 0 ELSE inv.total_khr END) AS balance_khr
       FROM invoices inv
       JOIN rooms r ON r.id = inv.room_id
       LEFT JOIN tenants t ON t.id = inv.tenant_id
       WHERE (inv.property_id = ${property.id}
           OR (${landlord.modules === null} AND inv.landlord_id = ${landlordId}))
-        AND COALESCE(inv.balance_usd, inv.total_usd) > 0.005
+        AND COALESCE(inv.balance_usd, CASE WHEN LOWER(inv.status) = 'paid' THEN 0 ELSE inv.total_usd END) > 0.005
       ORDER BY days_past_due DESC, r.room_number ASC;
     `;
 

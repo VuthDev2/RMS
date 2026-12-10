@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentBillingMonth, isBillingMonth, shiftBillingMonth } from "@/lib/billing";
+import { billingMonthIn, currentBillingMonth, isBillingMonth, shiftBillingMonth } from "@/lib/billing";
 import { billingDueDate, invoiceNumberFor, lateFeeEligibleFrom } from "@/lib/billing/invoice";
 import { effectiveInvoiceStatus } from "@/lib/billing/invoice-status";
 
@@ -8,6 +8,13 @@ describe("billing month helpers", () => {
     expect(currentBillingMonth(new Date(2026, 10, 29))).toBe("2026-11");
     expect(isBillingMonth("2026-11")).toBe(true);
     expect(isBillingMonth("2026-13")).toBe(false);
+  });
+
+  it("uses the Phnom Penh calendar, not the server's UTC date", () => {
+    // 20:00 UTC on 30 Nov is already 03:00 on 1 Dec in Cambodia.
+    const instant = new Date("2025-11-30T20:00:00Z");
+    expect(billingMonthIn(instant)).toBe("2025-12");
+    expect(billingMonthIn(instant, "UTC")).toBe("2025-11");
   });
 
   it("shifts across year boundaries", () => {

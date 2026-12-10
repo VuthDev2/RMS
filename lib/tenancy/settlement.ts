@@ -1,5 +1,7 @@
 import { sql } from "@/lib/neon/db";
 import { recordLedgerPayment, roundMoney } from "@/lib/billing/ledger";
+import { planDepositApplication } from "@/lib/tenancy/deposit";
+import { todayIn } from "@/lib/automation";
 
 /**
  * Move-out settlement.
@@ -46,6 +48,8 @@ interface OpenInvoiceRow {
   month_year: string;
   balance_usd: number | string | null;
 }
+
+export { planDepositApplication };
 
 export interface SettlementStatement extends SettlementPreview {
   moveOutDate: string;
@@ -102,7 +106,7 @@ async function openInvoicesFor(tenancyId: string): Promise<OpenInvoice[]> {
       COALESCE(balance_usd, total_usd) AS balance_usd
     FROM invoices
     WHERE tenancy_id = ${tenancyId}
-      AND COALESCE(balance_usd, total_usd) > 0.005
+      AND COALESCE(balance_usd, CASE WHEN LOWER(status) = 'paid' THEN 0 ELSE total_usd END) > 0.005
     ORDER BY month_year ASC;
   `;
   return (rows as OpenInvoiceRow[]).map((row) => ({
@@ -159,7 +163,7 @@ export async function settleTenancy(input: SettleInput): Promise<SettlementState
   if (!tenancy) return null;
   if (tenancy.status !== "active") return null;
 
-  const moveOutDate = input.moveOutDate || new Date().toISOString().slice(0, 10);
+  const moveOutDate = input.moveOutDate || todayIn();
   const deductions = (input.deductions ?? [])
     .map((d) => ({ label: String(d.label ?? "").slice(0, 120), amountUsd: roundMoney(Number(d.amountUsd) || 0) }))
     .filter((d) => d.amountUsd > 0);
@@ -167,26 +171,32 @@ export async function settleTenancy(input: SettleInput): Promise<SettlementState
     deductions.reduce((sum, d) => sum + d.amountUsd, 0)
   );
 
-  const depositHeldUsd = await depositHeldFor(input.tenancyId);
-  if (deductionsTotalUsd > depositHeldUsd + 0.005) {
-    throw new Error("Deductions exceed the deposit held");
-  }
-
-  const openInvoices = await openInvoicesFor(input.tenancyId);
+  const [depositHeldUsd, openInvoices] = await Promise.all([
+    depositHeldFor(input.tenancyId),
+    openInvoicesFor(input.tenancyId),
+  ]);
   const outstandingUsd = roundMoney(
     openInvoices.reduce((sum, invoice) => sum + invoice.balanceUsd, 0)
   );
 
-  // 1. The deposit pays arrears first, oldest invoice first.
-  let available = depositHeldUsd;
-  let appliedToArrearsUsd = 0;
-  for (const invoice of openInvoices) {
-    if (available <= 0.005) break;
-    const amount = roundMoney(Math.min(available, invoice.balanceUsd));
-    if (amount <= 0) continue;
+  // 1. The deposit pays arrears first, oldest invoice first. Plan it before
+  //    writing anything, so an over-large deduction is rejected without having
+  //    already posted deposit payments.
+  const plan = planDepositApplication(
+    depositHeldUsd,
+    openInvoices.map((invoice) => invoice.balanceUsd)
+  );
+  if (deductionsTotalUsd > plan.remainingUsd + 0.005) {
+    throw new Error(
+      `Deductions exceed the deposit left after arrears ($${plan.remainingUsd.toFixed(2)} available)`
+    );
+  }
 
+  for (let index = 0; index < openInvoices.length; index++) {
+    const amount = plan.allocations[index];
+    if (amount <= 0) continue;
     await recordLedgerPayment({
-      invoiceId: invoice.id,
+      invoiceId: openInvoices[index].id,
       propertyId: input.propertyId,
       amountUsd: amount,
       amountKhr: 0,
@@ -195,12 +205,11 @@ export async function settleTenancy(input: SettleInput): Promise<SettlementState
       notes: `Deposit applied at move-out (${moveOutDate})`,
       source: "manual",
     });
-    available = roundMoney(available - amount);
-    appliedToArrearsUsd = roundMoney(appliedToArrearsUsd + amount);
   }
+  const appliedToArrearsUsd = plan.appliedUsd;
 
-  // 2. Deductions, then 3. the refund.
-  const refundUsd = roundMoney(Math.max(0, available - deductionsTotalUsd));
+  // 2. Deductions, then 3. the refund, both out of what the arrears left.
+  const refundUsd = roundMoney(plan.remainingUsd - deductionsTotalUsd);
   const remainingArrearsUsd = roundMoney(Math.max(0, outstandingUsd - appliedToArrearsUsd));
 
   const deposits = await sql`

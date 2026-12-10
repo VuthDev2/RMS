@@ -70,11 +70,11 @@ export async function sendDailyReminderDigests(): Promise<DigestResult> {
         COALESCE(inv.tenant_name, 'Tenant') AS tenant_name,
         inv.month_year,
         COALESCE(inv.due_date, (inv.month_year || '-01')::date) AS due_date,
-        COALESCE(inv.balance_usd, inv.total_usd) AS balance_usd
+        COALESCE(inv.balance_usd, CASE WHEN LOWER(inv.status) = 'paid' THEN 0 ELSE inv.total_usd END) AS balance_usd
       FROM invoices inv
       JOIN rooms r ON r.id = inv.room_id
       WHERE inv.property_id = ${property.id}
-        AND COALESCE(inv.balance_usd, inv.total_usd) > 0.005
+        AND COALESCE(inv.balance_usd, CASE WHEN LOWER(inv.status) = 'paid' THEN 0 ELSE inv.total_usd END) > 0.005
         AND COALESCE(inv.due_date, (inv.month_year || '-01')::date) <= ${today}::date
       ORDER BY due_date ASC, r.room_number ASC;
     `;

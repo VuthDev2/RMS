@@ -1,3 +1,4 @@
+import { todayIn } from "@/lib/automation";
 import { currentBillingMonth } from "./index";
 
 export type EffectiveInvoiceStatus = "paid" | "partial" | "unpaid" | "overdue";
@@ -32,7 +33,9 @@ export function effectiveInvoiceStatus(input: {
   }
   if (raw === "partial") return "partial";
 
-  const today = input.today || new Date().toISOString().slice(0, 10);
+  // The landlord's calendar date; a UTC date would keep a bill "not yet due"
+  // for the first seven hours of its due day in Cambodia.
+  const today = input.today || todayIn();
   const dueDate = input.dueDate ? String(input.dueDate).slice(0, 10) : "";
   if (dueDate) {
     return dueDate < today ? "overdue" : "unpaid";
