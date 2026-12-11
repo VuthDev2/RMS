@@ -320,7 +320,7 @@ export function Sidebar({
                         if (isCollapsed) setIsHovered(false);
                       }}
                       className={cn(
-                        "group flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all cursor-pointer overflow-hidden",
+                        "group flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-semibold transition-all cursor-pointer overflow-hidden",
                         active 
                           ? "bg-primary text-primary-foreground shadow-2xs" 
                           : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -458,7 +458,7 @@ export function Sidebar({
                             href={item.href}
                             onClick={onMobileClose}
                             className={cn(
-                              "group flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all cursor-pointer",
+                              "group flex items-center gap-2.5 rounded-xl px-3 py-3 text-sm font-semibold transition-all cursor-pointer",
                               active 
                                 ? "bg-primary text-primary-foreground shadow-2xs" 
                                 : "text-muted-foreground hover:bg-muted hover:text-foreground"

@@ -58,6 +58,8 @@ export function SettingsContent({ title: _title, tier: _tier = 'normal' }: Setti
   const [electricityRate, setElectricityRate] = useState('1000');
   const [waterRate, setWaterRate] = useState('2000');
   const [garbageFee, setGarbageFee] = useState('5000');
+  const [electricTariffMode, setElectricTariffMode] = useState<'flat' | 'edc_tiered'>('flat');
+  const [waterTariffMode, setWaterTariffMode] = useState<'flat' | 'ppwsa_tiered'>('flat');
 
   // Billing config
   const [defaultRent, setDefaultRent] = useState('65');
@@ -89,6 +91,8 @@ export function SettingsContent({ title: _title, tier: _tier = 'normal' }: Setti
           if (p.aba_account_number) setAccountNumber(p.aba_account_number);
           if (p.electric_rate_khr) setElectricityRate(p.electric_rate_khr.toString());
           if (p.water_rate_khr) setWaterRate(p.water_rate_khr.toString());
+          if (p.electric_tariff_mode === 'edc_tiered') setElectricTariffMode('edc_tiered');
+          if (p.water_tariff_mode === 'ppwsa_tiered') setWaterTariffMode('ppwsa_tiered');
           if (p.garbage_fee_khr) setGarbageFee(p.garbage_fee_khr.toString());
           if (p.exchange_rate) setExchangeRate(p.exchange_rate.toString());
           if (p.default_rent_usd != null) setDefaultRent(p.default_rent_usd.toString());
@@ -131,6 +135,8 @@ export function SettingsContent({ title: _title, tier: _tier = 'normal' }: Setti
           phone: landlordPhone,
           electricRateKhr: parseInt(electricityRate, 10) || 1000,
           waterRateKhr: parseInt(waterRate, 10) || 2000,
+          electricTariffMode,
+          waterTariffMode,
           garbageFeeKhr: parseInt(garbageFee, 10) || 5000,
           exchangeRate: parseInt(exchangeRate, 10) || 4100,
           defaultRentUsd: parseFloat(defaultRent) || 65,
@@ -524,6 +530,10 @@ export function SettingsContent({ title: _title, tier: _tier = 'normal' }: Setti
                 <p className="text-xs text-muted-foreground">
                   {language === 'kh' ? 'ស្តង់ដារអគ្គិសនី: 800 - 1,200 ៛' : 'EDC standard: 800 - 1,200 ៛'}
                 </p>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={electricTariffMode === 'edc_tiered'} onChange={(e) => setElectricTariffMode(e.target.checked ? 'edc_tiered' : 'flat')} className="size-3.5 accent-[var(--primary)]" />
+                  <span className="text-xs text-muted-foreground">{language === 'kh' ? 'លក់តាមតារាង EDC ផ្លូវការ (កម្រិតខ្ពស់ឡើង)' : 'Pass through official EDC tiers'}</span>
+                </label>
               </div>
 
               {/* Water */}
@@ -551,6 +561,10 @@ export function SettingsContent({ title: _title, tier: _tier = 'normal' }: Setti
                 <p className="text-xs text-muted-foreground">
                   {language === 'kh' ? 'ស្តង់ដាររដ្ឋាករទឹក: 1,500 - 2,500 ៛' : 'PPWSA standard: 1,500 - 2,500 ៛'}
                 </p>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={waterTariffMode === 'ppwsa_tiered'} onChange={(e) => setWaterTariffMode(e.target.checked ? 'ppwsa_tiered' : 'flat')} className="size-3.5 accent-[var(--primary)]" />
+                  <span className="text-xs text-muted-foreground">{language === 'kh' ? 'លក់តាមតារាង PPWSA ផ្លូវការ (កម្រិតខ្ពស់ឡើង)' : 'Pass through official PPWSA tiers'}</span>
+                </label>
               </div>
 
               {/* Garbage */}

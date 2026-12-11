@@ -1,7 +1,9 @@
 import { sql } from "@/lib/neon/db";
 import { billingDueDate, invoiceNumberFor } from "@/lib/billing/invoice";
-import { recomputeInvoice } from "@/lib/billing/ledger";
+import { roundMoney } from "@/lib/billing/ledger";
+import { replaceGeneratedInvoiceLines } from "@/lib/billing/lines";
 import { prorateMonthlyRent } from "@/lib/billing/prorate";
+import { normalizeTariffMode, utilityCostKhr } from "@/lib/billing/tariffs";
 
 /**
  * Monthly invoice generation — the one implementation.
@@ -23,6 +25,10 @@ export interface BillingProperty {
   default_rent_usd?: number | null;
   first_bill_include_utilities?: boolean | null;
   fixed_fees?: Array<{ label: string; amountUsd: number }> | null;
+  /** 'flat' (default) | 'edc_tiered' — official EDC blocks instead of the flat building rate. */
+  electric_tariff_mode?: string | null;
+  /** 'flat' (default) | 'ppwsa_tiered' — official PPWSA blocks instead of the flat building rate. */
+  water_tariff_mode?: string | null;
 }
 
 export interface GenerateResult {
@@ -47,11 +53,6 @@ export async function generateMonthlyInvoices(input: {
   const dueDate = billingDueDate(month, property.billing_day);
   const fixedFees = Array.isArray(property.fixed_fees) ? property.fixed_fees : [];
   const fixedFeesUsd = fixedFees.reduce((sum, fee) => sum + (Number(fee?.amountUsd) || 0), 0);
-  const fixedFeesNote = fixedFees.length
-    ? fixedFees
-        .map((fee) => `${fee.label} $${(Number(fee?.amountUsd) || 0).toFixed(2)}`)
-        .join(", ")
-    : null;
 
   const occupiedRooms = await sql`
     SELECT
@@ -68,12 +69,13 @@ export async function generateMonthlyInvoices(input: {
         WHERE prior.room_id = r.id AND prior.month_year < ${month}
       ) as has_prior_invoice,
       tx.id as tenancy_id,
+      tx.rent_usd as tenancy_rent_usd,
       COALESCE(tx.start_date, t.start_date) as tenancy_start
     FROM rooms r
     LEFT JOIN tenants t ON t.room_id = r.id AND LOWER(t.status) = 'active'
     LEFT JOIN meter_readings m ON m.room_id = r.id AND m.month_year = ${month}
     LEFT JOIN LATERAL (
-      SELECT x.id, x.start_date FROM tenancies x
+      SELECT x.id, x.start_date, x.rent_usd FROM tenancies x
       WHERE x.room_id = r.id AND x.status = 'active'
       LIMIT 1
     ) tx ON true
@@ -85,8 +87,17 @@ export async function generateMonthlyInvoices(input: {
   let generated = 0;
   let updated = 0;
 
+  const elMode = normalizeTariffMode(property.electric_tariff_mode);
+  const wtMode = normalizeTariffMode(property.water_tariff_mode);
+
   for (const item of occupiedRooms) {
-    const monthlyRentUsd = Number(item.price_usd) || Number(property.default_rent_usd) || 65;
+    // The tenancy's agreed rent wins over today's room price: a room repriced
+    // mid-lease must not quietly re-bill a sitting tenant. Legacy tenancies
+    // backfilled with rent 0 fall through to the room price.
+    const monthlyRentUsd =
+      Number(item.tenancy_rent_usd) > 0
+        ? Number(item.tenancy_rent_usd)
+        : Number(item.price_usd) || Number(property.default_rent_usd) || 65;
     // A tenant who moved in mid-month pays only for the days they have the room.
     const proration = prorateMonthlyRent(monthlyRentUsd, month, item.tenancy_start);
     const rentUsd = proration.rentUsd;
@@ -95,15 +106,18 @@ export async function generateMonthlyInvoices(input: {
     // from the next month. Default (unset) is to include them.
     const includeUtilities =
       property.first_bill_include_utilities !== false || item.has_prior_invoice === true;
-    const elCostKhr = includeUtilities ? item.electric_used * elRate : 0;
-    const wtCostKhr = includeUtilities ? item.water_used * wtRate : 0;
+    const elCostKhr = includeUtilities
+      ? utilityCostKhr({ usage: Number(item.electric_used) || 0, mode: elMode, flatRateKhr: elRate, kind: "electric" })
+      : 0;
+    const wtCostKhr = includeUtilities
+      ? utilityCostKhr({ usage: Number(item.water_used) || 0, mode: wtMode, flatRateKhr: wtRate, kind: "water" })
+      : 0;
     const garbageKhr = includeUtilities ? gbRate : 0;
     const totalKhr = rentKhr + elCostKhr + wtCostKhr + garbageKhr + fixedFeesUsd * exRate;
     const totalUsd = Math.round((totalKhr / exRate) * 100) / 100;
     const invNum = invoiceNumberFor(property.id, item.room_id, month);
     const notes =
       [
-        fixedFeesNote,
         proration.prorated
           ? `Rent prorated: ${proration.billableDays}/${proration.daysInMonth} days`
           : null,
@@ -181,8 +195,31 @@ export async function generateMonthlyInvoices(input: {
     if (upserted.length > 0) {
       if (upserted[0].inserted) generated++;
       else updated++;
-      // Re-derive paid/balance/status from the ledger after a charge change.
-      await recomputeInvoice(upserted[0].id as string);
+      await replaceGeneratedInvoiceLines(
+        upserted[0].id as string,
+        property.id,
+        exRate,
+        [
+          { kind: "rent", description: "Monthly rent", amountUsd: rentUsd, amountKhr: Math.round(rentKhr) },
+          { kind: "electric", description: "Electricity", amountUsd: Math.round((elCostKhr / exRate) * 100) / 100, amountKhr: elCostKhr },
+          { kind: "water", description: "Water", amountUsd: Math.round((wtCostKhr / exRate) * 100) / 100, amountKhr: wtCostKhr },
+          { kind: "garbage", description: "Garbage", amountUsd: Math.round((garbageKhr / exRate) * 100) / 100, amountKhr: garbageKhr },
+          ...fixedFees
+            .map((fee, index) => {
+              const amountUsd = roundMoney(Number(fee?.amountUsd) || 0);
+              return amountUsd > 0
+                ? {
+                    kind: "fixed_fee" as const,
+                    description: String(fee?.label || "Fixed fee").trim().slice(0, 500),
+                    amountUsd,
+                    amountKhr: Math.round(amountUsd * exRate),
+                    sourceKey: `fixed_fee:${index}`,
+                  }
+                : null;
+            })
+            .filter((line): line is NonNullable<typeof line> => line !== null),
+        ]
+      );
     }
   }
 

@@ -5,7 +5,7 @@ import { currentBillingMonth } from '@/lib/billing';
 import { loadPortalLinks, getPortalLink } from '@/lib/portal/links';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { Search, Grid3x3, List, Plus, Building2, Users, CheckCircle2, Home, Zap, Edit2, Trash2, MoreHorizontal, DollarSign, Phone, Loader2, Droplets, Receipt, QrCode, Share2, Copy, Check, Clock, UserPlus, Send, LogOut, Eye, Printer, FileText, ExternalLink } from 'lucide-react';
+import { Search, Grid3x3, List, Plus, Building2, Users, CheckCircle2, Home, Zap, Edit2, Trash2, MoreHorizontal, DollarSign, Phone, Loader2, Droplets, Receipt, QrCode, Share2, Copy, Check, Clock, UserPlus, Send, LogOut, Eye, Printer, FileText, ExternalLink, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
@@ -177,7 +177,16 @@ export function RoomsManagement({
   const [moveOutWaterFinal, setMoveOutWaterFinal] = useState('');
   const [moveOutDamagesUsd, setMoveOutDamagesUsd] = useState('0');
   const [moveOutReason, setMoveOutReason] = useState('');
+  const [moveOutDate, setMoveOutDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [moveOutSubmitting, setMoveOutSubmitting] = useState(false);
+  const [moveOutStatement, setMoveOutStatement] = useState<{
+    depositHeldUsd: number;
+    appliedToArrearsUsd: number;
+    refundUsd: number;
+    remainingArrearsUsd: number;
+    deductions: { label: string; amountUsd: number }[];
+    rentCredit?: { creditUsd: number; applies: boolean };
+  } | null>(null);
 
   // Signed portal URLs are minted server-side; load them once the property is known.
   useEffect(() => {
@@ -852,10 +861,14 @@ Thank you!`;
   };
 
   // Move-Out Settlement Handlers
+  // Final readings are DIAL numbers (like quick meter entry), seeded from the
+  // current dial — seeding usage instead corrupted the final bill.
   const handleOpenMoveOut = (room: RoomRecord) => {
     setMoveOutModalRoom(room);
-    setMoveOutElectricFinal(String(room.electricUsed || 0));
-    setMoveOutWaterFinal(String(room.waterUsed || 0));
+    setMoveOutStatement(null);
+    setMoveOutDate(new Date().toISOString().slice(0, 10));
+    setMoveOutElectricFinal(String(room.electricCurrent ?? room.electricUsed ?? 0));
+    setMoveOutWaterFinal(String(room.waterCurrent ?? room.waterUsed ?? 0));
     setMoveOutDamagesUsd('0');
     setMoveOutReason('');
   };
@@ -879,15 +892,74 @@ Thank you!`;
 
     setMoveOutSubmitting(true);
     try {
-      const res = await fetch(`/api/residents/${moveOutModalRoom.tenantId}`, {
-        method: 'DELETE'
+      const room = moveOutModalRoom;
+      const month = /^\d{4}-\d{2}-\d{2}$/.test(moveOutDate) ? moveOutDate.slice(0, 7) : currentBillingMonth();
+      const eOld = Math.max(0, (room.electricCurrent || 0) - (room.electricUsed || 0));
+      const wOld = Math.max(0, (room.waterCurrent || 0) - (room.waterUsed || 0));
+      const eNew = parseFloat(moveOutElectricFinal);
+      const wNew = parseFloat(moveOutWaterFinal);
+      const damagesUsd = parseFloat(moveOutDamagesUsd) || 0;
+
+      // Step 1: save the final meter readings for the move-out month.
+      const meterRes = await fetch('/api/meters', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          month,
+          readings: [{
+            roomId: room.id,
+            electricOld: eOld,
+            electricNew: Number.isFinite(eNew) ? eNew : eOld,
+            waterOld: wOld,
+            waterNew: Number.isFinite(wNew) ? wNew : wOld,
+          }],
+        }),
       });
-      if (res.ok) {
-        setMoveOutModalRoom(null);
+      if (!meterRes.ok) {
+        const data = await meterRes.json().catch(() => ({}));
+        toast.error(data.error || (language === 'kh' ? 'មិនអាចរក្សាទុកលេខកុងទ័រចុងក្រោយបានទេ' : 'Could not save the final meter readings'));
+        return;
+      }
+
+      // Step 2: (re)generate that month's invoice so final usage is billed.
+      // Idempotent upsert — preserves payments and any late fee.
+      const invRes = await fetch('/api/invoices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ month }),
+      });
+      if (!invRes.ok) {
+        const data = await invRes.json().catch(() => ({}));
+        toast.error(data.error || (language === 'kh' ? 'មិនអាចបង្កើតវិក្កយបត្រចុងក្រោយបានទេ' : 'Could not generate the final invoice'));
+        return;
+      }
+
+      // Step 3: the ONE canonical settlement (same as the Residents page).
+      const res = await fetch(`/api/residents/${room.tenantId}/move-out`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          moveOutDate,
+          deductions: damagesUsd > 0
+            ? [{ label: moveOutReason.trim() || (language === 'kh' ? 'ថ្លៃខូចខាត/សម្អាត' : 'Damages / cleaning'), amountUsd: damagesUsd }]
+            : [],
+          reason: moveOutReason.trim() || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setMoveOutStatement(data.statement);
         setLoading(true);
         fetchRooms();
         window.dispatchEvent(new Event('resident-updated'));
-        toast.success(language === 'kh' ? 'បានបញ្ចប់កិច្ចសន្យា និងរើចេញរួចរាល់' : 'Checkout completed');
+        window.dispatchEvent(new Event('invoice-updated'));
+        toast.success(data.message || (language === 'kh' ? 'បានបញ្ចប់កិច្ចសន្យា និងរើចេញរួចរាល់' : 'Checkout completed'));
+      } else {
+        toast.error(
+          data.error || (language === 'kh'
+            ? 'មិនអាចបញ្ចប់ការរើចេញបានទេ — លេខកុងទ័រ និងវិក្កយបត្រត្រូវបានរក្សាទុក សូមព្យាយាមម្តងទៀត'
+            : 'Could not complete checkout — readings and invoice are saved, safe to retry'),
+        );
       }
     } catch (err) {
       console.error(err);
@@ -1092,7 +1164,7 @@ Thank you!`;
                   selectedStatus === 'vacant' ? "bg-card text-foreground shadow-2xs font-semibold" : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                <span className="size-1.5 rounded-full bg-emerald-600" /> {t.vacant}
+                <span className="size-1.5 rounded-full bg-slate-400" /> {t.vacant}
               </button>
             </div>
 
@@ -1134,7 +1206,7 @@ Thank you!`;
         <>
           {/* GRID VIEW */}
           {viewMode === 'grid' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
               {filteredRooms.map((room) => {
                 const isOccupied = room.status === 'occupied';
                 const isPaid = room.invoiceStatus === 'paid';
@@ -1144,7 +1216,7 @@ Thank you!`;
                     key={room.id}
                     className={cn(
                       "rounded-xl border bg-card shadow-2xs transition-all overflow-hidden flex flex-col",
-                      isOccupied ? "border-border hover:border-primary/50" : "border-dashed border-emerald-500/50 bg-emerald-500/[0.02]"
+                      isOccupied ? "border-border hover:border-primary/50" : "border-dashed border-border bg-muted/20"
                     )}
                   >
                     {/* Card Header: Room Number, Floor/Type & Status Badge */}
@@ -1174,7 +1246,7 @@ Thank you!`;
                           "text-xs font-semibold px-2 py-0.5 rounded-md border",
                           isOccupied
                             ? "bg-primary/10 text-primary border-primary/20"
-                            : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                            : "bg-muted text-muted-foreground border-border"
                         )}>
                           {isOccupied ? t.occupied : t.vacant}
                         </span>
@@ -1207,6 +1279,18 @@ Thank you!`;
                                 <DropdownMenuItem onClick={() => handleOpenQuickMeter(room)} className="gap-2 cursor-pointer text-amber-600 dark:text-amber-400 font-medium">
                                   <Zap className="size-3.5" /> {language === 'kh' ? 'កត់កុងទ័របន្ទប់នេះ' : 'Record Meter'}
                                 </DropdownMenuItem>
+                                {!isPaid && (
+                                  <DropdownMenuItem asChild className="gap-2 cursor-pointer font-medium">
+                                    <a href={getTelegramReminderUrl(room)} target="_blank" rel="noreferrer">
+                                      <Send className="size-3.5 text-primary" /> {language === 'kh' ? 'ផ្ញើការរំលឹកតាម Telegram' : 'Send Telegram reminder'}
+                                    </a>
+                                  </DropdownMenuItem>
+                                )}
+                                {isPaid && (
+                                  <DropdownMenuItem onClick={() => handleCopyInvoice(room)} className="gap-2 cursor-pointer font-medium">
+                                    <Copy className="size-3.5 text-muted-foreground" /> {language === 'kh' ? 'ចម្លងសារវិក្កយបត្រ' : 'Copy invoice message'}
+                                  </DropdownMenuItem>
+                                )}
                                 <DropdownMenuItem onClick={() => handleOpenMoveOut(room)} className="gap-2 cursor-pointer text-primary font-medium">
                                   <LogOut className="size-3.5" /> {language === 'kh' ? 'ទូទាត់ប្រាក់កក់ពេលចេញ' : 'Move-out Settlement'}
                                 </DropdownMenuItem>
@@ -1332,7 +1416,7 @@ Thank you!`;
                               ${room.priceUsd.toFixed(2)} / {t.month}
                             </span>
                           </div>
-                          <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                          <div className="p-2.5 rounded-lg bg-muted/50 border border-border text-xs text-muted-foreground font-medium">
                             ✓ {t.rooms_ready_to_rent}
                           </div>
                           <Button
@@ -1341,7 +1425,7 @@ Thank you!`;
                               setCheckInModalRoom(room);
                               setCheckinDeposit(String(room.priceUsd));
                             }}
-                            className="w-full h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-2xs gap-1.5 cursor-pointer"
+                            className="w-full h-9 rounded-xl font-semibold text-xs shadow-2xs gap-1.5 cursor-pointer"
                           >
                             <UserPlus className="size-3.5" /> {t.rooms_btn_checkin}
                           </Button>
@@ -1349,69 +1433,57 @@ Thank you!`;
                       )}
                     </div>
 
-                    {/* Card Actions Footer */}
+                    {/* Card Actions Footer — quick actions stay visible, not in the overflow menu */}
                     {isOccupied && (
-                      <div className="p-2.5 border-t border-border bg-muted/20 flex items-center gap-1.5 mt-auto">
-                        {!isPaid ? (
-                          <>
+                      <div className="p-2.5 border-t border-border bg-muted/20 mt-auto">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {!isPaid ? (
                             <Button
                               size="sm"
                               onClick={() => handleTogglePaid(room)}
-                              className="h-9 px-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1 flex-1 shadow-2xs cursor-pointer"
+                              className="h-9 min-w-[96px] flex-1 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1 shadow-2xs cursor-pointer"
                             >
                               <CheckCircle2 className="size-3.5" />
-                              {language === 'kh' ? 'ទទួលប្រាក់' : 'Mark Paid'}
+                              {language === 'kh' ? 'ទទួលប្រាក់' : 'Collect'}
                             </Button>
+                          ) : (
+                            <span className="inline-flex h-9 min-w-[96px] flex-1 items-center justify-center gap-1 rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                              <CheckCircle2 className="size-3.5" />
+                              {language === 'kh' ? 'បានបង់' : 'Paid'}
+                            </span>
+                          )}
 
-                            <a
-                              href={getTelegramReminderUrl(room)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="flex-1"
-                            >
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="w-full h-9 px-2 rounded-xl text-xs font-medium text-primary border-primary/30 hover:bg-primary/5 gap-1 cursor-pointer"
-                              >
-                                <Send className="size-3" />
-                                {language === 'kh' ? 'រំលឹក' : 'Remind'}
-                              </Button>
-                            </a>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleOpenQuickMeter(room)}
+                            className="h-9 min-w-[80px] flex-1 rounded-xl text-xs font-medium border-border hover:bg-muted/50 gap-1 cursor-pointer"
+                          >
+                            <Zap className="size-3.5 text-amber-600 dark:text-amber-400" />
+                            {language === 'kh' ? 'កុងទ័រ' : 'Meter'}
+                          </Button>
 
+                          <Link href="/dashboard/maintenance" className="min-w-[80px] flex-1">
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => setInvoiceModalRoom(room)}
-                              className="h-9 px-2.5 rounded-xl text-xs font-medium border-border hover:bg-muted/50 gap-1 cursor-pointer shrink-0"
-                              title={language === 'kh' ? 'វិក្កយបត្រ & ABA KHQR' : 'Invoice & KHQR'}
+                              className="w-full h-9 rounded-xl text-xs font-medium border-border hover:bg-muted/50 gap-1 cursor-pointer"
                             >
-                              <QrCode className="size-3.5 text-primary" />
+                              <Wrench className="size-3.5 text-muted-foreground" />
+                              {language === 'kh' ? 'ជួសជុល' : 'Repair'}
                             </Button>
-                          </>
-                        ) : (
-                          <div className="flex items-center justify-between gap-1.5 w-full">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setInvoiceModalRoom(room)}
-                              className="h-9 px-2.5 rounded-xl text-xs font-medium border-border hover:bg-muted/50 gap-1.5 flex-1 cursor-pointer"
-                            >
-                              <Receipt className="size-3.5 text-primary" />
-                              {language === 'kh' ? 'វិក្កយបត្រ & KHQR' : 'Invoice & KHQR'}
-                            </Button>
+                          </Link>
 
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleCopyInvoice(room)}
-                              className="h-9 px-2.5 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground gap-1 cursor-pointer"
-                            >
-                              <Copy className="size-3" />
-                              {language === 'kh' ? 'ចម្លង' : 'Copy'}
-                            </Button>
-                          </div>
-                        )}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setInvoiceModalRoom(room)}
+                            className="h-9 min-w-[84px] flex-1 rounded-xl text-xs font-medium border-border hover:bg-muted/50 gap-1 cursor-pointer"
+                          >
+                            <Receipt className="size-3.5 text-primary" />
+                            {language === 'kh' ? 'វិក្កយបត្រ' : 'Invoice'}
+                          </Button>
+                        </div>
                       </div>
                     )}
                   </Card>
@@ -2517,25 +2589,57 @@ Thank you!`;
       </Dialog>
 
       {/* MODAL 5: Move-out & Security Deposit Settlement Calculator */}
-      <Dialog open={!!moveOutModalRoom} onOpenChange={() => setMoveOutModalRoom(null)}>
+      <Dialog open={!!moveOutModalRoom} onOpenChange={(open) => { if (!open) { setMoveOutModalRoom(null); setMoveOutStatement(null); } }}>
         <DialogContent className="max-w-md p-5 rounded-2xl bg-card border border-border shadow-xl">
-          {moveOutModalRoom && (() => {
-            const depositUsd = moveOutModalRoom.tenantDepositUsd || moveOutModalRoom.priceUsd;
+          {moveOutModalRoom && moveOutStatement && (
+            <div className="space-y-4">
+              <DialogHeader>
+                <DialogTitle className="text-base font-bold flex items-center gap-2">
+                  <CheckCircle2 className="size-4 text-emerald-600" />
+                  {language === 'kh' ? 'បញ្ចប់ការរើចេញរួចរាល់' : 'Checkout complete'}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground">
+                  {language === 'kh' ? `បន្ទប់ ${moveOutModalRoom.roomNumber}` : `Room ${moveOutModalRoom.roomNumber}`} · {formatLocalizedName(moveOutModalRoom.tenantName, language === 'kh')}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 space-y-1.5 text-xs">
+                <div className="flex justify-between"><span className="text-muted-foreground">{language === 'kh' ? 'ប្រាក់កក់' : 'Deposit held'}</span><span className="font-mono">${Number(moveOutStatement.depositHeldUsd).toFixed(2)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">{language === 'kh' ? 'កាត់សងប្រាក់ជំពាក់/វិក្កយបត្រចុងក្រោយ' : 'Applied to arrears / final invoice'}</span><span className="font-mono">-${Number(moveOutStatement.appliedToArrearsUsd).toFixed(2)}</span></div>
+                {moveOutStatement.deductions.map((d, i) => (
+                  <div key={i} className="flex justify-between"><span className="text-muted-foreground">{d.label || (language === 'kh' ? 'ការកាត់ប្រាក់' : 'Deduction')}</span><span className="font-mono">-${Number(d.amountUsd).toFixed(2)}</span></div>
+                ))}
+                {moveOutStatement.rentCredit?.applies && Number(moveOutStatement.rentCredit.creditUsd) > 0 && (
+                  <div className="flex justify-between text-emerald-600"><span>{language === 'kh' ? 'ឥណទានថ្លៃជួលមិនទាន់ប្រើ' : 'Unused-rent credit'}</span><span className="font-mono">+${Number(moveOutStatement.rentCredit.creditUsd).toFixed(2)}</span></div>
+                )}
+                <div className="border-t border-emerald-500/20 pt-1.5 flex justify-between font-bold text-sm">
+                  <span>{language === 'kh' ? 'ប្រាក់សងវិញ' : 'Refunded to tenant'}</span>
+                  <span className="font-mono text-emerald-600">${Number(moveOutStatement.refundUsd).toFixed(2)}</span>
+                </div>
+                {Number(moveOutStatement.remainingArrearsUsd) > 0 && (
+                  <p className="text-rose-500">{language === 'kh' ? 'នៅជំពាក់បន្ថែម' : 'Still owed after deposit'}: ${Number(moveOutStatement.remainingArrearsUsd).toFixed(2)}</p>
+                )}
+              </div>
+              <Button className="w-full h-10 rounded-xl text-xs font-semibold" onClick={() => { setMoveOutModalRoom(null); setMoveOutStatement(null); }}>
+                {language === 'kh' ? 'រួចរាល់' : 'Done'}
+              </Button>
+            </div>
+          )}
+          {moveOutModalRoom && !moveOutStatement && (() => {
+            const depositUsd = Number(moveOutModalRoom.tenantDepositUsd || 0);
             const depositKhr = Math.round(depositUsd * exchangeRate);
 
-            const elKwh = parseFloat(moveOutElectricFinal) || 0;
-            const elCostKhr = elKwh * electricRateKhr;
-            const elCostUsd = elCostKhr / exchangeRate;
-
-            const wtM3 = parseFloat(moveOutWaterFinal) || 0;
-            const wtCostKhr = wtM3 * waterRateKhr;
-            const wtCostUsd = wtCostKhr / exchangeRate;
+            // Final readings are dial numbers; previous dial = current - used.
+            const eOld = Math.max(0, (moveOutModalRoom.electricCurrent || 0) - (moveOutModalRoom.electricUsed || 0));
+            const wOld = Math.max(0, (moveOutModalRoom.waterCurrent || 0) - (moveOutModalRoom.waterUsed || 0));
+            const elUse = Math.max(0, (parseFloat(moveOutElectricFinal) || eOld) - eOld);
+            const wtUse = Math.max(0, (parseFloat(moveOutWaterFinal) || wOld) - wOld);
 
             const damagesUsd = parseFloat(moveOutDamagesUsd) || 0;
             const damagesKhr = Math.round(damagesUsd * exchangeRate);
 
-            const totalDeductionsUsd = elCostUsd + wtCostUsd + damagesUsd;
-            const refundUsd = depositUsd - totalDeductionsUsd;
+            // Utilities are NOT deductions here: they land on the final
+            // invoice, and the settlement applies the deposit to it as arrears.
+            const refundUsd = depositUsd - damagesUsd;
             const refundKhr = Math.round(refundUsd * exchangeRate);
 
             return (
@@ -2582,10 +2686,19 @@ Thank you!`;
 
                 {/* Deductions Inputs */}
                 <div className="space-y-3 text-xs">
+                  <div className="space-y-1">
+                    <label className="font-medium text-foreground">{language === 'kh' ? 'កាលបរិច្ឆេទរើចេញ' : 'Move-out date'}</label>
+                    <Input
+                      type="date"
+                      value={moveOutDate}
+                      onChange={e => setMoveOutDate(e.target.value)}
+                      className="h-9 rounded-xl font-mono text-xs bg-background"
+                    />
+                  </div>
                   <div className="grid grid-cols-2 gap-2.5">
                     <div className="space-y-1">
                       <label className="font-medium text-foreground flex items-center justify-between">
-                        <span>{language === 'kh' ? 'ភ្លើងចុងក្រោយ (kWh)' : 'Final Power (kWh)'}</span>
+                        <span>{language === 'kh' ? 'លេខកុងទ័រភ្លើងចុងក្រោយ (kWh)' : 'Final electric reading (kWh)'}</span>
                         <span className="text-xs font-mono text-muted-foreground">{electricRateKhr.toLocaleString()}៛</span>
                       </label>
                       <Input
@@ -2596,13 +2709,13 @@ Thank you!`;
                         className="h-9 rounded-xl font-mono text-xs bg-background"
                       />
                       <div className="text-xs text-muted-foreground font-mono text-right">
-                        -${elCostUsd.toFixed(2)} ({elCostKhr.toLocaleString()} ៛)
+                        {language === 'kh' ? 'លេខចាស់' : 'Previous'} {eOld} · +{elUse} kWh
                       </div>
                     </div>
 
                     <div className="space-y-1">
                       <label className="font-medium text-foreground flex items-center justify-between">
-                        <span>{language === 'kh' ? 'ទឹកចុងក្រោយ (m³)' : 'Final Water (m³)'}</span>
+                        <span>{language === 'kh' ? 'លេខកុងទ័រទឹកចុងក្រោយ (m³)' : 'Final water reading (m³)'}</span>
                         <span className="text-xs font-mono text-muted-foreground">{waterRateKhr.toLocaleString()}៛</span>
                       </label>
                       <Input
@@ -2613,10 +2726,15 @@ Thank you!`;
                         className="h-9 rounded-xl font-mono text-xs bg-background"
                       />
                       <div className="text-xs text-muted-foreground font-mono text-right">
-                        -${wtCostUsd.toFixed(2)} ({wtCostKhr.toLocaleString()} ៛)
+                        {language === 'kh' ? 'លេខចាស់' : 'Previous'} {wOld} · +{wtUse} m³
                       </div>
                     </div>
                   </div>
+                  <p className="text-muted-foreground">
+                    {language === 'kh'
+                      ? 'ទឹកប្រាក់ភ្លើង-ទឹកចុងក្រោយនឹងដាក់ក្នុងវិក្កយបត្រខែរើចេញ រួចប្រាក់កក់កាត់សងជំពាក់មុនគេ។'
+                      : 'Final electric/water charges go onto the move-out month invoice; the deposit then settles arrears first.'}
+                  </p>
 
                   {/* Damages / Cleaning Deduction */}
                   <div className="space-y-1">
@@ -2657,9 +2775,14 @@ Thank you!`;
                     <span className="font-mono">${depositUsd.toFixed(2)}</span>
                   </div>
                   <div className="flex items-center justify-between text-muted-foreground">
-                    <span>{language === 'kh' ? 'សរុបការកាត់ប្រាក់ (ភ្លើង+ទឹក+ខូចខាត)' : 'Total Deductions'}</span>
-                    <span className="font-mono text-rose-600 dark:text-rose-400">-${totalDeductionsUsd.toFixed(2)}</span>
+                    <span>{language === 'kh' ? 'ការកាត់ខូចខាត/សម្អាត' : 'Damages / cleaning deduction'}</span>
+                    <span className="font-mono text-rose-600 dark:text-rose-400">-${damagesUsd.toFixed(2)}</span>
                   </div>
+                  <p className="text-muted-foreground">
+                    {language === 'kh'
+                      ? 'មុនកាត់ជំពាក់ និងវិក្កយបត្រចុងក្រោយ។ ចំនួនចុងក្រោយបង្ហាញក្នុងលទ្ធផលទូទាត់។'
+                      : 'Before arrears and the final invoice. The exact refund is shown in the settlement result.'}
+                  </p>
 
                   <div className="pt-2 border-t border-border/40 flex items-center justify-between font-bold text-sm">
                     <span>

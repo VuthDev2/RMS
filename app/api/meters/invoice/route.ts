@@ -3,7 +3,7 @@ import { sql } from "@/lib/neon/db";
 import { getCurrentLandlord } from "@/lib/auth/landlord";
 import { currentBillingMonth, isBillingMonth } from "@/lib/billing";
 import { billingDueDate, invoiceNumberFor } from "@/lib/billing/invoice";
-import { recomputeInvoice } from "@/lib/billing/ledger";
+import { replaceGeneratedInvoiceLines } from "@/lib/billing/lines";
 
 // POST /api/meters/invoice
 // Create or update an invoice for a room, scoped to the current landlord's property
@@ -117,7 +117,33 @@ export async function POST(req: Request) {
       RETURNING *;
     `;
 
-    await recomputeInvoice(result[0].id as string);
+    await replaceGeneratedInvoiceLines(
+      result[0].id as string,
+      landlord.property.id,
+      exRate,
+      [
+        { kind: "rent", description: "Monthly rent", amountUsd: Number(roomRentUsd) || 0, amountKhr: Math.round((Number(roomRentUsd) || 0) * exRate) },
+        { kind: "electric", description: "Electricity", amountUsd: Math.round(((Number(electricCostKhr) || 0) / exRate) * 100) / 100, amountKhr: Number(electricCostKhr) || 0 },
+        { kind: "water", description: "Water", amountUsd: Math.round(((Number(waterCostKhr) || 0) / exRate) * 100) / 100, amountKhr: Number(waterCostKhr) || 0 },
+        { kind: "garbage", description: "Garbage", amountUsd: Math.round(((Number(garbageCostKhr) || 0) / exRate) * 100) / 100, amountKhr: Number(garbageCostKhr) || 0 },
+        ...(Array.isArray(landlord.property.fixed_fees)
+          ? landlord.property.fixed_fees
+              .map((fee: { label?: unknown; amountUsd?: unknown }, index: number) => {
+                const amountUsd = Math.round((Number(fee?.amountUsd) || 0) * 100) / 100;
+                return amountUsd > 0
+                  ? {
+                      kind: "fixed_fee" as const,
+                      description: String(fee?.label || "Fixed fee").trim().slice(0, 500),
+                      amountUsd,
+                      amountKhr: Math.round(amountUsd * exRate),
+                      sourceKey: `fixed_fee:${index}`,
+                    }
+                  : null;
+              })
+              .filter((line): line is NonNullable<typeof line> => line !== null)
+          : []),
+      ]
+    );
 
     const refreshed = await sql`SELECT * FROM invoices WHERE id = ${result[0].id}`;
 

@@ -307,7 +307,7 @@ export function DashboardContent({
             <Button
               variant="outline"
               size="sm"
-              className="h-9 gap-1.5 rounded-lg text-xs font-medium"
+              className="h-11 gap-1.5 rounded-lg text-sm font-medium"
               asChild
             >
               <Link href="/dashboard/residents">
@@ -315,7 +315,7 @@ export function DashboardContent({
                 {t.dash_btn_add_tenant}
               </Link>
             </Button>
-            <Button size="sm" className="h-9 gap-1.5 rounded-lg text-xs font-semibold" asChild>
+            <Button size="sm" className="h-11 gap-1.5 rounded-lg text-sm font-semibold" asChild>
               <Link href="/dashboard/meters">
                 <Zap className="size-3.5" aria-hidden />
                 {t.dash_btn_record_meters}
@@ -325,7 +325,7 @@ export function DashboardContent({
         </div>
 
         {/* Key metrics */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <MetricCard
             label={t.dash_kpi_occupancy}
             value={`${occupancyRate}%`}
@@ -489,9 +489,9 @@ export function DashboardContent({
         </div>
 
         {/* Units and money */}
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
           {/* Units table + recent activity */}
-          <div className="space-y-4 lg:col-span-8">
+          <div className="space-y-4 xl:col-span-8">
           <Card className="gap-0 overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
             <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
               <div className="flex min-w-0 items-center gap-2">
@@ -560,10 +560,10 @@ export function DashboardContent({
                               <p className="truncate font-mono text-[11px] text-muted-foreground">{unit.phone}</p>
                             )}
                           </td>
-                          <td className="hidden px-4 py-2.5 text-right font-mono text-xs text-muted-foreground sm:table-cell">
+                          <td className="hidden whitespace-nowrap px-4 py-2.5 text-right font-mono text-xs text-muted-foreground sm:table-cell">
                             {usd(unit.rent)}
                           </td>
-                          <td className="px-4 py-2.5 text-right">
+                          <td className="whitespace-nowrap px-4 py-2.5 text-right">
                             <p className="font-mono text-xs font-semibold text-foreground">{usd(unit.total)}</p>
                             <p className="font-mono text-[11px] text-muted-foreground">
                               {khr(unit.total * exchangeRate)}
@@ -598,10 +598,10 @@ export function DashboardContent({
                             {isKh ? `${displayUnits.length} បន្ទប់` : `${displayUnits.length} rooms`}
                           </span>
                         </td>
-                        <td className="hidden px-4 py-2.5 text-right font-mono font-semibold text-foreground sm:table-cell">
+                        <td className="hidden whitespace-nowrap px-4 py-2.5 text-right font-mono font-semibold text-foreground sm:table-cell">
                           {usd(rentInvoicedUsd)}
                         </td>
-                        <td className="px-4 py-2.5 text-right font-mono font-semibold text-foreground">
+                        <td className="whitespace-nowrap px-4 py-2.5 text-right font-mono font-semibold text-foreground">
                           {usd(invoicedUsd)}
                         </td>
                         <td className="px-4 py-2.5 text-right text-[11px] text-muted-foreground">
@@ -676,7 +676,7 @@ export function DashboardContent({
           </div>
 
           {/* Money column */}
-          <div className="space-y-4 lg:col-span-4">
+          <div className="space-y-4 xl:col-span-4">
             {/* Collection */}
             <Card className="gap-0 rounded-xl border border-border bg-card p-4 shadow-2xs">
               <div className="flex items-center justify-between gap-3 border-b border-border/60 pb-3">

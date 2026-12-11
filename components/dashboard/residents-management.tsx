@@ -1,6 +1,6 @@
 'use client';
 
-import { Search, Grid3x3, List, Download, ChevronLeft, ChevronRight, Users, Mail, Phone, AlertCircle, CheckCircle2, Edit2, Trash2, MoreHorizontal, Activity, UserPlus, Wallet, Plus, X, Printer } from 'lucide-react';
+import { Search, Grid3x3, List, Download, ChevronLeft, ChevronRight, Users, Mail, Phone, AlertCircle, CheckCircle2, Edit2, Trash2, MoreHorizontal, Activity, UserPlus, Wallet, Plus, X, Printer, RefreshCw } from 'lucide-react';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -52,6 +52,9 @@ export interface Resident {
   workplace?: string;
   nationalId?: string;
   nationality?: string;
+  leaseEndDate?: string;
+  leaseStatus?: 'open' | 'expiring_soon' | 'expired' | 'month_to_month';
+  leaseDaysToEnd?: number | null;
 }
 
 interface ResidentsManagementProps {
@@ -91,6 +94,9 @@ interface ResidentApiRow {
   emergency_contact?: string | null;
   national_id?: string | null;
   nationality?: string | null;
+  lease_status?: string | null;
+  lease_days_to_end?: number | string | null;
+  deposit_usd?: number | string | null;
 }
 
 interface MoveOutDeduction {
@@ -102,6 +108,8 @@ interface SettlementPreviewView {
   roomNumber: string;
   depositHeldUsd: number;
   outstandingUsd: number;
+  suggestedRefundUsd?: number;
+  rentCredit?: { creditUsd: number; applies: boolean } | null;
 }
 
 interface SettlementStatement {
@@ -157,6 +165,9 @@ export function ResidentsManagement({ title: _title, description: _description, 
             emergencyContact: t.emergency_contact || '—',
             nationalId: t.national_id || '—',
             nationality: t.nationality || 'Cambodian',
+            leaseEndDate: t.lease_end ? new Date(t.lease_end).toISOString().slice(0, 10) : undefined,
+            leaseStatus: (t.lease_status as Resident['leaseStatus']) || undefined,
+            leaseDaysToEnd: t.lease_days_to_end === null || t.lease_days_to_end === undefined ? null : Number(t.lease_days_to_end),
           }));
           setResidentList(mapped);
         }
@@ -165,15 +176,10 @@ export function ResidentsManagement({ title: _title, description: _description, 
       .finally(() => setLoading(false));
   }, [isKh]);
 
-  const handleMoveOut = async (tenantId: string, name: string) => {
-    setSettlementTenant({ id: tenantId, name });
-    setSettlement(null);
-    setStatement(null);
-    setDeductions([]);
-    setMoveOutDate(new Date().toISOString().slice(0, 10));
+  const loadSettlement = async (tenantId: string, date: string) => {
     setSettlementLoading(true);
     try {
-      const res = await fetch(`/api/residents/${tenantId}/settlement`);
+      const res = await fetch(`/api/residents/${tenantId}/settlement?moveOutDate=${encodeURIComponent(date)}`);
       const data = await res.json();
       if (data.success) {
         setSettlement(data.settlement);
@@ -189,6 +195,58 @@ export function ResidentsManagement({ title: _title, description: _description, 
     }
   };
 
+  const handleMoveOut = async (tenantId: string, name: string) => {
+    setSettlementTenant({ id: tenantId, name });
+    setSettlement(null);
+    setStatement(null);
+    setDeductions([]);
+    const today = new Date().toISOString().slice(0, 10);
+    setMoveOutDate(today);
+    await loadSettlement(tenantId, today);
+  };
+
+  // Renewal
+  const [renewTenant, setRenewTenant] = useState<{ id: string; name: string; leaseEndDate?: string } | null>(null);
+  const [renewLeaseEnd, setRenewLeaseEnd] = useState('');
+  const [renewRent, setRenewRent] = useState('');
+  const [renewDeposit, setRenewDeposit] = useState('');
+  const [renewSubmitting, setRenewSubmitting] = useState(false);
+
+  const openRenew = (resident: Resident) => {
+    setRenewTenant({ id: resident.id, name: resident.name, leaseEndDate: resident.leaseEndDate });
+    setRenewLeaseEnd('');
+    setRenewRent('');
+    setRenewDeposit('');
+  };
+
+  const submitRenew = async () => {
+    if (!renewTenant || !renewLeaseEnd) return;
+    setRenewSubmitting(true);
+    try {
+      const res = await fetch(`/api/residents/${renewTenant.id}/renew`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          leaseEnd: renewLeaseEnd,
+          ...(renewRent.trim() !== '' ? { rentUsd: parseFloat(renewRent) } : {}),
+          ...(renewDeposit.trim() !== '' ? { depositUsd: parseFloat(renewDeposit) } : {}),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        toast.success(data.message || (isKh ? 'បានបន្តកិច្ចសន្យា' : 'Lease renewed'));
+        setRenewTenant(null);
+        fetchResidents();
+      } else {
+        toast.error(data.error || (isKh ? 'មិនអាចបន្តកិច្ចសន្យាបានទេ' : 'Could not renew the lease'));
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setRenewSubmitting(false);
+    }
+  };
+
   const deductionsTotal = deductions.reduce(
     (sum, d) => sum + (parseFloat(d.amountUsd) || 0),
     0
@@ -196,7 +254,11 @@ export function ResidentsManagement({ title: _title, description: _description, 
   const depositHeld = Number(settlement?.depositHeldUsd) || 0;
   const outstanding = Number(settlement?.outstandingUsd) || 0;
   const appliedToArrears = Math.min(depositHeld, outstanding);
-  const refundPreview = Math.max(0, depositHeld - appliedToArrears - deductionsTotal);
+  // Deductions can only come out of what arrears leave behind — the server
+  // rejects anything above this, so the UI must validate against it too.
+  const availableAfterArrears = Math.max(0, depositHeld - appliedToArrears);
+  const rentCreditUsd = settlement?.rentCredit?.applies ? Number(settlement.rentCredit.creditUsd) || 0 : 0;
+  const refundPreview = Math.max(0, availableAfterArrears - deductionsTotal) + rentCreditUsd;
 
   const submitMoveOut = async () => {
     if (!settlementTenant) return;
@@ -574,6 +636,13 @@ export function ResidentsManagement({ title: _title, description: _description, 
                                   Edit Details
                                 </DropdownMenuItem>
                                 <DropdownMenuLabel className="border-t border-border/20 mt-1.5 pt-1.5" />
+                                <DropdownMenuItem
+                                  className="rounded-lg cursor-pointer text-xs font-medium py-2 px-3"
+                                  onClick={() => openRenew(resident)}
+                                >
+                                  <RefreshCw className="size-3.5 mr-1.5" />
+                                  {isKh ? 'បន្តកិច្ចសន្យា (Renew Lease)' : 'Renew Lease'}
+                                </DropdownMenuItem>
                                 <DropdownMenuItem 
                                   className="rounded-lg cursor-pointer text-xs font-medium py-2 px-3 text-rose-500"
                                   onClick={() => handleMoveOut(resident.id, resident.name)}
@@ -611,7 +680,19 @@ export function ResidentsManagement({ title: _title, description: _description, 
                           </div>
 
                           <div className="pt-4 border-t border-border/5 flex items-center justify-between">
-                            <Badge className={cn("text-micro font-bold uppercase tracking-wider border-none px-2.5 py-0.5 rounded-full", getStatusColor(resident.status))}>{resident.status}</Badge>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <Badge className={cn("text-micro font-bold uppercase tracking-wider border-none px-2.5 py-0.5 rounded-full", getStatusColor(resident.status))}>{resident.status}</Badge>
+                              {resident.leaseStatus === 'expiring_soon' && (
+                                <Badge className="text-micro font-bold border-none px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600">
+                                  {isKh ? `កិច្ចសន្យាជិតអស់ (${resident.leaseDaysToEnd ?? 0} ថ្ងៃ)` : `Lease ends in ${resident.leaseDaysToEnd ?? 0}d`}
+                                </Badge>
+                              )}
+                              {resident.leaseStatus === 'expired' && (
+                                <Badge className="text-micro font-bold border-none px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600">
+                                  {isKh ? 'កិច្ចសន្យាផុតកំណត់' : 'Lease expired'}
+                                </Badge>
+                              )}
+                            </div>
                             <Button 
                               variant="ghost" 
                               size="sm" 
@@ -795,6 +876,60 @@ export function ResidentsManagement({ title: _title, description: _description, 
         </div>
       )}
 
+      {/* Renew lease */}
+      <Dialog
+        open={!!renewTenant}
+        onOpenChange={(open) => { if (!open) setRenewTenant(null); }}
+      >
+        <DialogContent className="max-w-md p-6 rounded-2xl bg-card border-border shadow-2xl">
+          {renewTenant && (
+            <div className="space-y-4">
+              <DialogHeader>
+                <DialogTitle className="text-base font-bold flex items-center gap-2">
+                  <RefreshCw className="size-4 text-primary" />
+                  {isKh ? 'បន្តកិច្ចសន្យាជួល' : 'Renew lease'}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground">
+                  {renewTenant.name}
+                  {renewTenant.leaseEndDate ? ` • ${isKh ? 'ផុតកំណត់បច្ចុប្បន្ន' : 'Current end'}: ${renewTenant.leaseEndDate}` : ''}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-3 text-xs">
+                <div className="space-y-1">
+                  <label className="font-semibold text-foreground">{isKh ? 'កាលបរិច្ឆេទផុតកំណត់ថ្មី *' : 'New lease end date *'}</label>
+                  <Input type="date" value={renewLeaseEnd} onChange={(e) => setRenewLeaseEnd(e.target.value)} className="h-9 text-xs rounded-xl font-mono" />
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="space-y-1">
+                    <label className="text-muted-foreground">{isKh ? 'ថ្លៃជួលថ្មី ($/ខែ, ទទេ=ដដែល)' : 'New rent ($/mo, blank = same)'}</label>
+                    <Input type="number" min="0" step="0.01" placeholder="0.00" value={renewRent} onChange={(e) => setRenewRent(e.target.value)} className="h-9 text-xs rounded-xl font-mono" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-muted-foreground">{isKh ? 'ប្រាក់កក់គោលដៅ ($, ទទេ=ដដែល)' : 'Target deposit ($, blank = same)'}</label>
+                    <Input type="number" min="0" step="0.01" placeholder="0.00" value={renewDeposit} onChange={(e) => setRenewDeposit(e.target.value)} className="h-9 text-xs rounded-xl font-mono" />
+                  </div>
+                </div>
+                <p className="text-muted-foreground">
+                  {isKh
+                    ? 'ថ្លៃជួលថ្មីអនុវត្តចាប់ពីវិក្កយបត្របនಂತರ។ ការប្រែប្រួលប្រាក់កក់ត្រូវបានកត់ត្រាក្នុងបញ្ជីប្រាក់កក់។'
+                    : 'A new rent applies from the next bill onward. Any deposit change is written into the deposit ledger.'}
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/40">
+                <Button variant="outline" className="rounded-xl h-9 text-xs" onClick={() => setRenewTenant(null)}>
+                  {isKh ? 'បោះបង់' : 'Cancel'}
+                </Button>
+                <Button className="rounded-xl h-9 text-xs font-semibold" disabled={renewSubmitting || !renewLeaseEnd} onClick={submitRenew}>
+                  {renewSubmitting ? (isKh ? 'កំពុងបន្ត...' : 'Renewing…') : (isKh ? 'បញ្ជាក់ការបន្ត' : 'Confirm renewal')}
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
       {/* Move-out settlement */}
       <Dialog
         open={!!settlementTenant}
@@ -844,6 +979,12 @@ export function ResidentsManagement({ title: _title, description: _description, 
                       <span className="text-muted-foreground">{isKh ? 'កាត់តម្លៃខូចខាត' : 'Deductions'}</span>
                       <span className="font-mono">-${deductionsTotal.toFixed(2)}</span>
                     </div>
+                    {rentCreditUsd > 0 && (
+                      <div className="flex justify-between text-emerald-600">
+                        <span>{isKh ? 'ឥណទានថ្លៃជួលមិនទាន់ប្រើ (ថ្ងៃមិននៅ)' : 'Unused-rent credit (days vacated)'}</span>
+                        <span className="font-mono">+${rentCreditUsd.toFixed(2)}</span>
+                      </div>
+                    )}
                     <div className="border-t border-border/50 pt-1.5 flex justify-between font-bold">
                       <span>{isKh ? 'ប្រាក់ត្រូវសងវិញ' : 'Refund to tenant'}</span>
                       <span className="font-mono text-emerald-600">${refundPreview.toFixed(2)}</span>
@@ -857,7 +998,11 @@ export function ResidentsManagement({ title: _title, description: _description, 
                     <Input
                       type="date"
                       value={moveOutDate}
-                      onChange={(e) => setMoveOutDate(e.target.value)}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setMoveOutDate(next);
+                        if (settlementTenant && next) void loadSettlement(settlementTenant.id, next);
+                      }}
                       className="h-9 text-xs rounded-xl font-mono"
                     />
                   </div>
@@ -921,9 +1066,11 @@ export function ResidentsManagement({ title: _title, description: _description, 
                       </div>
                     ))}
 
-                    {deductionsTotal > depositHeld && (
+                    {deductionsTotal > availableAfterArrears && (
                       <p className="text-xs text-rose-500">
-                        {isKh ? 'ការកាត់ប្រាក់លើសពីប្រាក់កក់' : 'Deductions exceed the deposit held'}
+                        {isKh
+                          ? `ការកាត់ប្រាក់លើសពីប្រាក់កក់ដែលនៅសល់ក្រោយកាត់សងជំពាក់ ($${availableAfterArrears.toFixed(2)})`
+                          : `Deductions exceed the deposit left after arrears ($${availableAfterArrears.toFixed(2)} available)`}
                       </p>
                     )}
                   </div>
@@ -934,7 +1081,7 @@ export function ResidentsManagement({ title: _title, description: _description, 
                     </Button>
                     <Button
                       className="rounded-xl h-9 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white"
-                      disabled={submittingSettlement || deductionsTotal > depositHeld}
+                      disabled={submittingSettlement || deductionsTotal > availableAfterArrears}
                       onClick={submitMoveOut}
                     >
                       {submittingSettlement

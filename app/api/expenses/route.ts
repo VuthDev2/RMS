@@ -55,15 +55,16 @@ export async function GET(req: Request) {
       categoryTotals[cat].count += 1;
     }
 
-    // Fetch total paid revenue for this month to compute Net Cash Flow
+    // Fetch total collected revenue for this month to compute Net Cash Flow.
+    // Use the ledger-derived paid amounts so partial payments count, matching
+    // the dashboard summary (fully-paid-only totals undercount cash in).
     const revenueRows = await sql`
       SELECT 
-        COALESCE(SUM(total_usd), 0) as paid_usd,
-        COALESCE(SUM(total_khr), 0) as paid_khr
+        COALESCE(SUM(paid_amount_usd), 0) as paid_usd,
+        COALESCE(SUM(paid_amount_khr), 0) as paid_khr
       FROM invoices
       WHERE property_id = ${property.id} 
-        AND month_year = ${month}
-        AND status = 'paid';
+        AND month_year = ${month};
     `;
 
     const collectedRevenueUsd = parseFloat(revenueRows[0]?.paid_usd || 0);

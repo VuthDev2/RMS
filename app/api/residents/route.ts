@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/neon/db";
 import { getCurrentLandlord } from "@/lib/auth/landlord";
+import { depositGuidance, leaseMonthsBetween, leaseStatusFor } from "@/lib/tenancy/lease";
+import { todayIn } from "@/lib/automation";
 
 // GET /api/residents
 export async function GET() {
@@ -43,9 +45,15 @@ export async function GET() {
       ORDER BY r.room_number ASC, t.full_name ASC;
     `;
 
+    const today = todayIn();
+    const tenantsWithLease = tenants.map((t: Record<string, unknown>) => {
+      const lease = leaseStatusFor(t.lease_end as string | null, today);
+      return { ...t, lease_status: lease.status, lease_days_to_end: lease.daysToEnd,
+        deposit_guidance: depositGuidance({ monthlyRentUsd: Number(t.rent_amount) || 0, depositUsd: Number(t.deposit_usd) || 0, leaseMonths: leaseMonthsBetween(String(t.start_date ?? today), t.lease_end as string | null) }) };
+    });
     return NextResponse.json({
       success: true,
-      tenants,
+      tenants: tenantsWithLease,
     });
   } catch (error) {
     console.error("Error fetching tenants:", error);
@@ -186,6 +194,8 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       tenant: inserted[0],
+      depositGuidance: depositGuidance({ monthlyRentUsd: roomRentUsd, depositUsd: deposit, leaseMonths: leaseMonthsBetween(startDate, leaseEnd) }),
+      leaseStatus: leaseStatusFor(leaseEnd, todayIn()),
       message: `Tenant ${fullName} registered successfully!`,
     }, { status: 201 });
   } catch (error) {

@@ -597,7 +597,7 @@ export function MaintenanceManagement() {
       {mainTab === 'tickets' ? (
         <>
           {/* 4 Operations KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
         <Card className="p-4 rounded-xl border border-border bg-card shadow-2xs h-full min-h-[110px] flex flex-col justify-between">
           <div className="text-xs font-medium text-muted-foreground flex items-center justify-between">
             <span>{isKh ? 'រង់ចាំជួសជុល' : 'Pending Requests'}</span>
@@ -731,7 +731,7 @@ export function MaintenanceManagement() {
           </p>
         </Card>
       ) : viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filteredTickets.map(ticket => {
             const catMeta = getCategoryMeta(ticket.issue_category);
             const prioMeta = getPriorityMeta(ticket.priority);

@@ -15,6 +15,8 @@ export interface LandlordProperty {
   aba_account_number: string;
   electric_rate_khr: number;
   water_rate_khr: number;
+  electric_tariff_mode?: string | null;
+  water_tariff_mode?: string | null;
   garbage_fee_khr: number;
   exchange_rate: number;
   default_rent_usd?: number | null;

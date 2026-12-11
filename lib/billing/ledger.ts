@@ -55,6 +55,25 @@ export function roundMoney(value: number): number {
  * Safe to call at any time; it is the only writer of those columns.
  */
 export async function recomputeInvoice(invoiceId: string): Promise<void> {
+  // Invoice lines are the source of truth for charges and adjustments.
+  // Existing databases receive this table through migration 010.
+  await sql`
+    UPDATE invoices i
+    SET
+      total_usd = GREATEST(0, ROUND(COALESCE(l.total_usd, i.total_usd), 2)),
+      total_khr = GREATEST(0, ROUND(COALESCE(l.total_khr, i.total_khr), 0))
+    FROM (
+      SELECT
+        invoice_id,
+        SUM(amount_usd) AS total_usd,
+        SUM(amount_khr) AS total_khr
+      FROM invoice_lines
+      WHERE invoice_id = ${invoiceId}
+      GROUP BY invoice_id
+    ) l
+    WHERE i.id = ${invoiceId} AND l.invoice_id = i.id;
+  `;
+
   await sql`
     UPDATE invoices i
     SET

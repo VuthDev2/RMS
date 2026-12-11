@@ -8,6 +8,7 @@ import {
   recordLedgerPayment,
   voidInvoicePayments,
 } from "@/lib/billing/ledger";
+import { addInvoiceLine, listInvoiceLines } from "@/lib/billing/lines";
 
 async function loadInvoice(invoiceId: string, propertyId: string, isOwner: boolean, landlordId: string) {
   const rows = await sql`
@@ -51,6 +52,7 @@ export async function GET(
     }
 
     const payments = await listInvoicePayments(invoiceId, invoice.property_id);
+    const lines = await listInvoiceLines(invoiceId, invoice.property_id);
 
     return NextResponse.json({
       success: true,
@@ -64,6 +66,7 @@ export async function GET(
         }),
       },
       payments,
+      lines,
     });
   } catch (error) {
     console.error("Error fetching invoice:", error);
@@ -103,10 +106,14 @@ export async function PATCH(
       reference,
       receivedAt,
       notes,
+      line,
     } = body ?? {};
 
     if (status !== undefined && !["paid", "partial", "pending", "unpaid"].includes(status)) {
       return NextResponse.json({ success: false, error: "Invalid invoice status" }, { status: 400 });
+    }
+    if (line !== undefined && (!line || !["credit", "adjustment", "write_off"].includes(String(line.kind)))) {
+      return NextResponse.json({ success: false, error: "Invalid invoice line kind" }, { status: 400 });
     }
 
     const invoice = await loadInvoice(
@@ -129,8 +136,35 @@ export async function PATCH(
 
     let result: { amountUsd: number; receiptNumber: string | null } | null = null;
     let voidedCount = 0;
+    let addedLine: Awaited<ReturnType<typeof addInvoiceLine>> | null = null;
 
-    if (paidAmountUsd !== undefined && paidAmountUsd !== null && Number(paidAmountUsd) > 0) {
+    if (
+      line &&
+      ["credit", "adjustment", "write_off"].includes(String(line.kind))
+    ) {
+      if (typeof line.description !== "string" || line.description.trim().length === 0) {
+        return NextResponse.json({ success: false, error: "Line description is required" }, { status: 400 });
+      }
+      try {
+        addedLine = await addInvoiceLine(
+          invoiceId,
+          invoice.property_id,
+          {
+            kind: line.kind,
+            description: line.description,
+            amountUsd: Number(line.amountUsd),
+            amountKhr: line.amountKhr === undefined ? undefined : Number(line.amountKhr),
+          },
+          exRate,
+          landlord.landlordId
+        );
+      } catch (error) {
+        return NextResponse.json(
+          { success: false, error: error instanceof Error ? error.message : "Invalid invoice line" },
+          { status: 400 }
+        );
+      }
+    } else if (paidAmountUsd !== undefined && paidAmountUsd !== null && Number(paidAmountUsd) > 0) {
       const amountUsd = Math.round(Number(paidAmountUsd) * 100) / 100;
       const payment = await recordLedgerPayment({
         invoiceId,
@@ -198,6 +232,7 @@ export async function PATCH(
       landlord.landlordId
     );
     const payments = await listInvoicePayments(invoiceId, invoice.property_id);
+    const lines = await listInvoiceLines(invoiceId, invoice.property_id);
     const finalInvoice = refreshed ?? invoice;
 
     return NextResponse.json({
@@ -212,9 +247,13 @@ export async function PATCH(
         }),
       },
       payments,
+      lines,
+      line: addedLine,
       payment: result,
       voidedCount,
-      message: result
+      message: addedLine
+        ? `Invoice ${addedLine.kind} line added.`
+        : result
         ? `Payment of $${result.amountUsd.toFixed(2)} recorded (receipt ${result.receiptNumber}).`
         : voidedCount > 0
           ? `${voidedCount} payment(s) voided.`

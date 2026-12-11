@@ -70,6 +70,16 @@ export async function POST() {
           late_fee_applied_at = now()
         WHERE id = ${invoice.id};
       `;
+      await sql`
+        INSERT INTO invoice_lines (
+          invoice_id, property_id, kind, description,
+          amount_usd, amount_khr, source
+        )
+        VALUES (
+          ${invoice.id}, ${property.id}, 'late_fee', 'Late fee',
+          ${fee}, ${Math.round(fee * exRate)}, 'late_fee'
+        );
+      `;
       await recomputeInvoice(invoice.id as string);
       applied++;
       totalUsd = roundMoney(totalUsd + fee);

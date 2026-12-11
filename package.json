@@ -17,10 +17,13 @@
     "migrate:tenancies": "node scripts/migrations/migrate-neon.mjs migrations/005_tenancies_deposits.sql",
     "migrate:reminders": "node scripts/migrations/migrate-neon.mjs migrations/006_reminder_log.sql",
     "migrate:expense-links": "node scripts/migrations/migrate-neon.mjs migrations/007_maintenance_expense_link.sql",
+    "migrate:tariffs": "node scripts/migrations/migrate-neon.mjs migrations/008_tariff_modes.sql",
+    "migrate:workflow": "node scripts/migrations/migrate-neon.mjs migrations/009_landlord_workflow.sql",
+    "migrate:invoice-lines": "node scripts/migrations/migrate-neon.mjs migrations/010_invoice_lines.sql",
     "db:inspect": "node scripts/db/inspect-db.mjs",
     "db:seed": "node scripts/db/seed-sokha.mjs",
     "db:check": "node scripts/db/test-neon.mjs",
-    "migrate": "npm run migrate:maintenance && npm run migrate:payments && npm run migrate:technicians && npm run migrate:ledger && npm run migrate:tenancies && npm run migrate:reminders && npm run migrate:expense-links"
+    "migrate": "npm run migrate:maintenance && npm run migrate:payments && npm run migrate:technicians && npm run migrate:ledger && npm run migrate:tenancies && npm run migrate:reminders && npm run migrate:expense-links && npm run migrate:tariffs && npm run migrate:workflow && npm run migrate:invoice-lines"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1168.0",

@@ -1,7 +1,8 @@
 import { sql } from "@/lib/neon/db";
 import { recordLedgerPayment, roundMoney } from "@/lib/billing/ledger";
-import { planDepositApplication } from "@/lib/tenancy/deposit";
+import { availableAfterArrears, depositAdjustment, planDepositApplication } from "@/lib/tenancy/deposit";
 import { todayIn } from "@/lib/automation";
+import { moveOutRentCredit } from "@/lib/billing/prorate";
 
 /**
  * Move-out settlement.
@@ -34,6 +35,8 @@ export interface SettlementPreview {
   openInvoices: OpenInvoice[];
   /** What would go back to the tenant if nothing were deducted. */
   suggestedRefundUsd: number;
+  /** Rent credit for unused days when a mid-month move-out follows a paid month. */
+  rentCredit?: { creditUsd: number; unusedDays: number; daysInMonth: number; applies: boolean };
 }
 
 export interface Deduction {
@@ -49,7 +52,7 @@ interface OpenInvoiceRow {
   balance_usd: number | string | null;
 }
 
-export { planDepositApplication };
+export { availableAfterArrears, depositAdjustment, planDepositApplication };
 
 export interface SettlementStatement extends SettlementPreview {
   moveOutDate: string;
@@ -70,6 +73,7 @@ async function loadTenancy(tenancyId: string, propertyId: string) {
       x.room_id,
       x.tenant_id,
       x.start_date,
+      x.rent_usd,
       x.status,
       r.room_number,
       COALESCE(t.full_name, 'No tenant') AS tenant_name
@@ -87,7 +91,7 @@ export async function depositHeldFor(tenancyId: string): Promise<number> {
   const rows = await sql`
     SELECT
       COALESCE(SUM(CASE WHEN e.type = 'received' THEN e.amount_usd ELSE 0 END), 0) AS received,
-      COALESCE(SUM(CASE WHEN e.type <> 'received' THEN e.amount_usd ELSE 0 END), 0) AS used
+      COALESCE(SUM(CASE WHEN e.type <> 'received' AND e.type <> 'rent_credit' THEN e.amount_usd ELSE 0 END), 0) AS used
     FROM deposits d
     LEFT JOIN deposit_entries e ON e.deposit_id = d.id
     WHERE d.tenancy_id = ${tenancyId};
@@ -119,7 +123,8 @@ async function openInvoicesFor(tenancyId: string): Promise<OpenInvoice[]> {
 
 export async function getSettlementPreview(
   tenancyId: string,
-  propertyId: string
+  propertyId: string,
+  moveOutDate?: string
 ): Promise<SettlementPreview | null> {
   const tenancy = await loadTenancy(tenancyId, propertyId);
   if (!tenancy) return null;
@@ -131,6 +136,14 @@ export async function getSettlementPreview(
   const outstandingUsd = roundMoney(
     openInvoices.reduce((sum, invoice) => sum + invoice.balanceUsd, 0)
   );
+  const outDate = moveOutDate || todayIn();
+  const rentCredit = moveOutRentCredit(Number(tenancy.rent_usd) || 0, outDate.slice(0, 7), outDate);
+  // Prepaid-rent credit is only cash back when the move-out month is not an
+  // open invoice. If it is still owed, the full-month invoice stands and the
+  // deposit is applied to it — paying a credit on top would refund rent
+  // that was never paid.
+  const currentMonthOpen = openInvoices.some((i) => i.monthYear === outDate.slice(0, 7));
+  const creditPayableUsd = currentMonthOpen ? 0 : rentCredit.creditUsd;
 
   return {
     tenancyId,
@@ -140,7 +153,8 @@ export async function getSettlementPreview(
     depositHeldUsd,
     outstandingUsd,
     openInvoices,
-    suggestedRefundUsd: roundMoney(Math.max(0, depositHeldUsd - outstandingUsd)),
+    suggestedRefundUsd: roundMoney(Math.max(0, depositHeldUsd - outstandingUsd) + creditPayableUsd),
+    rentCredit: { ...rentCredit, creditUsd: creditPayableUsd, applies: creditPayableUsd > 0 },
   };
 }
 
@@ -209,6 +223,14 @@ export async function settleTenancy(input: SettleInput): Promise<SettlementState
   const appliedToArrearsUsd = plan.appliedUsd;
 
   // 2. Deductions, then 3. the refund, both out of what the arrears left.
+  // Mid-month move-out after a paid month: unused-days rent is credited back
+  // on top of the deposit remainder. It was prepaid rent, not deposit money,
+  // so it is recorded as its own entry below and NOT folded into the deposit
+  // refund entry (Money realism: depositHeldUsd must reconcile with entries).
+  const rentCredit = moveOutRentCredit(Number(tenancy.rent_usd) || 0, moveOutDate.slice(0, 7), moveOutDate);
+  // Only payable when the move-out month was actually paid (see preview).
+  const currentMonthOpen = openInvoices.some((i) => i.monthYear === moveOutDate.slice(0, 7));
+  const rentCreditUsd = currentMonthOpen ? 0 : rentCredit.creditUsd;
   const refundUsd = roundMoney(plan.remainingUsd - deductionsTotalUsd);
   const remainingArrearsUsd = roundMoney(Math.max(0, outstandingUsd - appliedToArrearsUsd));
 
@@ -232,6 +254,13 @@ export async function settleTenancy(input: SettleInput): Promise<SettlementState
         type: "deduction",
         description: deduction.label || "Deduction",
         amountUsd: deduction.amountUsd,
+      });
+    }
+    if (rentCreditUsd > 0) {
+      entries.push({
+        type: "rent_credit",
+        description: `Unused-days rent credit (${rentCredit.unusedDays}/${rentCredit.daysInMonth} days after move-out)`,
+        amountUsd: rentCreditUsd,
       });
     }
     if (refundUsd > 0) {
@@ -282,7 +311,8 @@ export async function settleTenancy(input: SettleInput): Promise<SettlementState
     depositHeldUsd,
     outstandingUsd,
     openInvoices,
-    suggestedRefundUsd: roundMoney(Math.max(0, depositHeldUsd - outstandingUsd)),
+    suggestedRefundUsd: roundMoney(Math.max(0, depositHeldUsd - outstandingUsd) + rentCreditUsd),
+    rentCredit: { ...rentCredit, creditUsd: rentCreditUsd, applies: rentCreditUsd > 0 },
     appliedToArrearsUsd,
     deductions,
     deductionsTotalUsd,
@@ -290,6 +320,60 @@ export async function settleTenancy(input: SettleInput): Promise<SettlementState
     remainingArrearsUsd,
     depositEntries: entries,
   };
+}
+
+/**
+ * Move a live tenancy's held deposit to a new target amount by writing the
+ * ONE ledger entry that reconciles it (top-up = `received`, reduction =
+ * `adjustment`). Used by tenant edits and lease renewal so the tenant row,
+ * the tenancy snapshot and the deposit ledger can never silently diverge.
+ * Returns the held balance before/after for the caller's response.
+ */
+export async function adjustDepositLedger(
+  tenancyId: string,
+  propertyId: string,
+  targetUsd: number,
+  reason?: string | null,
+): Promise<{ heldBeforeUsd: number; heldAfterUsd: number; deltaUsd: number }> {
+  const heldBeforeUsd = await depositHeldFor(tenancyId);
+  const adj = depositAdjustment(heldBeforeUsd, targetUsd);
+  if (!adj.entryType) {
+    return { heldBeforeUsd, heldAfterUsd: heldBeforeUsd, deltaUsd: 0 };
+  }
+
+  const existing = await sql`
+    SELECT id FROM deposits WHERE tenancy_id = ${tenancyId} ORDER BY created_at ASC LIMIT 1;
+  `;
+  let depositId: string;
+  if (existing.length > 0) {
+    depositId = existing[0].id as string;
+  } else {
+    // No deposit row yet (e.g. zero-deposit move-in now topped up): create
+    // one. A reduction with no row is impossible (held would be 0), so the
+    // opening amount is only ever a `received` top-up.
+    const created = await sql`
+      INSERT INTO deposits (tenancy_id, property_id, amount_usd, status)
+      VALUES (${tenancyId}, ${propertyId}, ${adj.entryType === "received" ? adj.entryAmountUsd : 0}, 'held')
+      RETURNING id;
+    `;
+    depositId = created[0].id as string;
+  }
+
+  await sql`
+    INSERT INTO deposit_entries (deposit_id, type, description, amount_usd)
+    VALUES (
+      ${depositId},
+      ${adj.entryType},
+      ${reason ?? (adj.entryType === "received" ? "Deposit top-up" : "Deposit reduced")},
+      ${adj.entryAmountUsd}
+    );
+  `;
+  await sql`
+    UPDATE tenancies SET deposit_usd = ${roundMoney(Math.max(0, Number(targetUsd) || 0))}, updated_at = now()
+    WHERE id = ${tenancyId};
+  `;
+  const heldAfterUsd = await depositHeldFor(tenancyId);
+  return { heldBeforeUsd, heldAfterUsd, deltaUsd: adj.deltaUsd };
 }
 
 /** The live tenancy for a tenant, if any. */

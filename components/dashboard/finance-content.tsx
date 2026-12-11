@@ -1145,10 +1145,10 @@ Thank you!`;
                     {selectedInvoice.room}
                   </div>
                   <div>
-                    <h3 className="font-bold text-sm text-foreground">
+                    <DialogTitle className="font-bold text-sm text-foreground">
                       {isKh ? `វិក្កយបត្របន្ទប់ ${selectedInvoice.room}` : `Invoice Room ${selectedInvoice.room}`}
-                    </h3>
-                    <p className="text-xs text-muted-foreground">{selectedInvoice.tenantName}</p>
+                    </DialogTitle>
+                    <DialogDescription className="text-xs text-muted-foreground">{selectedInvoice.tenantName}</DialogDescription>
                   </div>
                 </div>
                 <Badge
@@ -1283,12 +1283,12 @@ Thank you!`;
                       {receiptModalInvoice.room}
                     </span>
                     <div>
-                      <h3 className="font-bold text-base text-foreground">
+                      <DialogTitle className="font-bold text-base text-foreground">
                         {isKh ? 'បង្កាន់ដៃទទួលប្រាក់ឈ្នួលបន្ទប់' : 'Official Payment Receipt'}
-                      </h3>
-                      <p className="text-xs text-muted-foreground">
+                      </DialogTitle>
+                      <DialogDescription className="text-xs text-muted-foreground">
                         {property?.name || '—'} • {property?.phone || '—'}
-                      </p>
+                      </DialogDescription>
                     </div>
                   </div>
                 </div>

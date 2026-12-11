@@ -8,8 +8,9 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { useMediaQuery } from '@/hooks/use-media-query';
 
 /** Raw row from `/api/meters`: numeric columns arrive as strings from Postgres. */
 interface MeterRoomRow {
@@ -121,7 +122,14 @@ export function MetersManagement({
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedFloor, setSelectedFloor] = useState<string>('all');
-  const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+  const [viewMode, setViewMode] = useState<'table' | 'cards' | null>(null);
+
+  // The 7-column editable table is too wide for an iPad (especially with the
+  // sidebar open), so default to the card view below the desktop breakpoint.
+  // An explicit toggle choice still wins.
+  const isTablet = useMediaQuery('(max-width: 1279px)');
+  const activeViewMode = viewMode ?? (isTablet ? 'cards' : 'table');
+
   const [selectedRecord, setSelectedRecord] = useState<RoomMeterRecord | null>(null);
   const [copiedSlip, setCopiedSlip] = useState(false);
   const [copiedAccount, setCopiedAccount] = useState(false);
@@ -593,7 +601,7 @@ Thank you!`;
       </div>
 
       {/* 2. Four Production Cambodian KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
         {/* Card 1: Total Expected Revenue */}
         <Card className="p-4 rounded-xl border border-border bg-card shadow-2xs space-y-1">
           <div className="text-xs font-medium text-muted-foreground flex items-center justify-between">
@@ -877,7 +885,7 @@ Thank you!`;
                 onClick={() => setViewMode('table')}
                 className={cn(
                   "flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-all cursor-pointer",
-                  viewMode === 'table'
+                  activeViewMode === 'table'
                     ? "bg-background text-foreground shadow-2xs font-semibold"
                     : "text-muted-foreground hover:text-foreground"
                 )}
@@ -890,7 +898,7 @@ Thank you!`;
                 onClick={() => setViewMode('cards')}
                 className={cn(
                   "flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-all cursor-pointer",
-                  viewMode === 'cards'
+                  activeViewMode === 'cards'
                     ? "bg-background text-foreground shadow-2xs font-semibold"
                     : "text-muted-foreground hover:text-foreground"
                 )}
@@ -905,7 +913,7 @@ Thank you!`;
 
       {/* 5. Main Meter Recordings Workspace */}
       <Card className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
-        {viewMode === 'table' ? (
+        {activeViewMode === 'table' ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-muted/40 text-xs font-semibold text-muted-foreground border-b border-border/60">
@@ -1152,7 +1160,7 @@ Thank you!`;
           </div>
         ) : (
           /* Cards View for Mobile / Tablets */
-          <div className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {filteredRecords.map((record) => {
               const bill = calculateBill(record);
               const isPaid = record.status === 'Paid';
@@ -1212,6 +1220,8 @@ Thank you!`;
                     <div className="flex items-center justify-between gap-2">
                       <Input
                         type="number"
+                        inputMode="decimal"
+                        aria-label={isKh ? 'លេខកុងទ័រភ្លើងថ្មី' : 'New electricity meter reading'}
                         value={record.electricity.newReading || ''}
                         onChange={(e) =>
                           handleReadingChange(
@@ -1220,7 +1230,7 @@ Thank you!`;
                             Number(e.target.value)
                           )
                         }
-                        className="h-9 rounded-lg font-mono text-xs px-2.5 font-bold w-24"
+                        className="h-11 w-28 rounded-lg px-3 font-mono text-base font-bold"
                         disabled={isPaid}
                       />
                       <div className="text-right font-mono">
@@ -1248,6 +1258,8 @@ Thank you!`;
                     <div className="flex items-center justify-between gap-2">
                       <Input
                         type="number"
+                        inputMode="decimal"
+                        aria-label={isKh ? 'លេខកុងទ័រទឹកថ្មី' : 'New water meter reading'}
                         value={record.water.newReading || ''}
                         onChange={(e) =>
                           handleReadingChange(
@@ -1256,7 +1268,7 @@ Thank you!`;
                             Number(e.target.value)
                           )
                         }
-                        className="h-9 rounded-lg font-mono text-xs px-2.5 font-bold w-24"
+                        className="h-11 w-28 rounded-lg px-3 font-mono text-base font-bold"
                         disabled={isPaid}
                       />
                       <div className="text-right font-mono">
@@ -1322,12 +1334,12 @@ Thank you!`;
                 <span className="text-micro font-semibold text-muted-foreground uppercase tracking-wider">
                   {displayPropertyName}
                 </span>
-                <h3 className="text-base font-bold text-foreground mt-0.5">
+                <DialogTitle className="text-base font-bold text-foreground mt-0.5">
                   {isKh ? `វិក្កយបត្របន្ទប់ ${selectedRecord.roomNumber}` : `Room ${selectedRecord.roomNumber} Invoice`}
-                </h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
                   {formatLocalizedName(selectedRecord.tenantName, isKh)} · {isKh ? 'ប្រចាំខែ' : 'Billing Month'} {billingMonth}
-                </p>
+                </DialogDescription>
               </div>
               <Badge
                 className={cn(

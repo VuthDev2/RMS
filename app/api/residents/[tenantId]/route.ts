@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/neon/db";
 import { getCurrentLandlord } from "@/lib/auth/landlord";
-import { activeTenancyForTenant, settleTenancy } from "@/lib/tenancy/settlement";
+import { activeTenancyForTenant, adjustDepositLedger, settleTenancy } from "@/lib/tenancy/settlement";
 
 // PUT /api/residents/[tenantId]
 export async function PUT(
@@ -48,9 +48,59 @@ export async function PUT(
       }
     }
     if (status !== undefined) {
-      const allowedStatuses = new Set(["Active", "Inactive", "Moved Out"]);
+      // Checkout is a money event (deposit settlement), not a status flip.
+      // Routing it through PUT would bypass the settlement entirely and
+      // strand the deposit — force the move-out endpoint instead.
+      if (status === "Moved Out") {
+        return NextResponse.json(
+          { success: false, error: "Use the move-out settlement to check out a tenant — this keeps the deposit auditable." },
+          { status: 400 },
+        );
+      }
+      const allowedStatuses = new Set(["Active", "Inactive"]);
       if (!allowedStatuses.has(status)) {
         return NextResponse.json({ success: false, error: "Invalid tenant status" }, { status: 400 });
+      }
+    }
+
+    // Load the current row first: transfer and deposit guards below need the
+    // room/deposit the tenant has *now*, not what the client claims.
+    const current = await sql`
+      SELECT id, room_id, deposit_usd, status FROM tenants
+      WHERE id = ${tenantId} AND (property_id = ${landlord.property.id}
+        OR (${landlord.modules === null} AND landlord_id = ${landlord.landlordId}));
+    `;
+    if (current.length === 0) {
+      return NextResponse.json({ success: false, error: "Tenant not found" }, { status: 404 });
+    }
+    const currentRoomId = (current[0].room_id ?? null) as string | null;
+    const currentDepositUsd = Number(current[0].deposit_usd) || 0;
+
+    // A transfer may only land in a room with nobody living there: no active
+    // tenant row and no active tenancy (the DB's partial unique index on
+    // tenancies is the backstop, this is the landlord-friendly error).
+    if (roomId !== undefined && roomId !== null && roomId !== currentRoomId) {
+      const [destTenant, destTenancy] = await Promise.all([
+        sql`
+          SELECT id FROM tenants
+          WHERE room_id = ${roomId} AND LOWER(COALESCE(status, 'active')) = 'active' AND id <> ${tenantId}
+          LIMIT 1;
+        `,
+        sql`
+          SELECT id FROM tenancies WHERE room_id = ${roomId} AND status = 'active' LIMIT 1;
+        `,
+      ]);
+      // An active tenancy on the destination that belongs to THIS tenant
+      // (stale room_id on the tenant row) is not a conflict.
+      const ownTenancy = destTenancy.length > 0
+        ? await activeTenancyForTenant(tenantId, landlord.property.id)
+        : null;
+      const destTenancyTaken = destTenancy.length > 0 && ownTenancy?.roomId !== roomId;
+      if (destTenant.length > 0 || destTenancyTaken) {
+        return NextResponse.json(
+          { success: false, error: "That room already has a tenant. Move them out or pick a vacant room." },
+          { status: 409 },
+        );
       }
     }
 
@@ -88,11 +138,39 @@ export async function PUT(
           WHERE id = ${tenancy.id};
         `;
       }
+      // Stored room statuses follow the move too (display derives occupancy,
+      // but reports and exports read the column).
+      if (currentRoomId && currentRoomId !== roomId) {
+        await sql`
+          UPDATE rooms SET status = 'vacant' WHERE id = ${currentRoomId} AND status = 'occupied';
+        `;
+      }
+      if (currentRoomId !== roomId) {
+        await sql`
+          UPDATE rooms SET status = 'occupied' WHERE id = ${roomId} AND status <> 'maintenance';
+        `;
+      }
+    }
+
+    // A deposit edit must move the ledger, not just the tenant column —
+    // exact-cents target, one reconciling entry (top-up or reduction).
+    let depositAdjustmentResult: { heldBeforeUsd: number; heldAfterUsd: number; deltaUsd: number } | null = null;
+    if (depositUsd !== undefined && Number(depositUsd) !== currentDepositUsd) {
+      const tenancy = await activeTenancyForTenant(tenantId, landlord.property.id);
+      if (tenancy) {
+        depositAdjustmentResult = await adjustDepositLedger(
+          tenancy.id,
+          landlord.property.id,
+          Number(depositUsd),
+          "Deposit updated via tenant edit",
+        );
+      }
     }
 
     return NextResponse.json({
       success: true,
       tenant: updated[0],
+      depositAdjustment: depositAdjustmentResult,
       message: "Tenant details updated successfully",
     });
   } catch (error) {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { billingMonthIn, currentBillingMonth, isBillingMonth, shiftBillingMonth } from "@/lib/billing";
 import { billingDueDate, invoiceNumberFor, lateFeeEligibleFrom } from "@/lib/billing/invoice";
 import { effectiveInvoiceStatus } from "@/lib/billing/invoice-status";
+import { roundInvoiceLineInput } from "@/lib/billing/line-normalization";
 
 describe("billing month helpers", () => {
   it("formats and validates billing months", () => {
@@ -42,6 +43,43 @@ describe("invoice identity", () => {
     expect(lateFeeEligibleFrom("2026-11-01", 0)).toBe("2026-11-01");
     expect(lateFeeEligibleFrom("2026-11-01", 5)).toBe("2026-11-06");
     expect(lateFeeEligibleFrom("2026-11-28", 5)).toBe("2026-12-03");
+  });
+});
+
+describe("invoice line adjustments", () => {
+  it("normalizes credits and write-offs as negative amounts", () => {
+    expect(roundInvoiceLineInput({
+      kind: "credit",
+      amountUsd: 12.345,
+      description: "Goodwill credit",
+    }, 4100)).toMatchObject({
+      kind: "credit",
+      amountUsd: -12.35,
+      amountKhr: -50635,
+    });
+
+    expect(roundInvoiceLineInput({
+      kind: "write_off",
+      amountUsd: 5,
+      amountKhr: 20000,
+      description: "Uncollectible",
+    }, 4100).amountKhr).toBe(-20000);
+  });
+
+  it("allows positive or negative manual adjustments", () => {
+    expect(roundInvoiceLineInput({
+      kind: "adjustment",
+      amountUsd: -3,
+      description: "Correction",
+    }, 4100).amountUsd).toBe(-3);
+  });
+
+  it("rejects zero adjustments", () => {
+    expect(() => roundInvoiceLineInput({
+      kind: "adjustment",
+      amountUsd: 0,
+      description: "Empty",
+    }, 4100)).toThrow("non-zero");
   });
 });
 

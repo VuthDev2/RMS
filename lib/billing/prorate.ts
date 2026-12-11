@@ -70,3 +70,29 @@ export function prorateMonthlyRent(
   const prorated = Math.round(((base * billableDays) / daysInMonth) * 100) / 100;
   return { rentUsd: prorated, prorated: true, billableDays, daysInMonth };
 }
+
+/**
+ * Credit for rent paid for days after a mid-month move-out.
+ *
+ * The mirror of move-in proration: a tenant who paid the full month and
+ * leaves on the 15th is owed the unused 16th–month-end days — credited on
+ * the settlement statement rather than kept silently. Move-out day itself is
+ * occupied (they slept there), so the credit starts the day after.
+ */
+export function moveOutRentCredit(
+  rentUsd: number,
+  month: string,
+  moveOutDate: string | Date | null | undefined
+): { creditUsd: number; unusedDays: number; daysInMonth: number; applies: boolean } {
+  const daysInMonth = daysInBillingMonth(month);
+  const base = Number.isFinite(rentUsd) && rentUsd > 0 ? rentUsd : 0;
+  const none = { creditUsd: 0, unusedDays: 0, daysInMonth, applies: false };
+  if (daysInMonth === 0) return none;
+  const out = toIsoDate(moveOutDate);
+  if (!out || out.slice(0, 7) !== month) return none;
+  const outDay = Number(out.slice(8, 10));
+  if (!Number.isFinite(outDay) || outDay >= daysInMonth) return none;
+  const unusedDays = daysInMonth - outDay;
+  const creditUsd = Math.round(((base * unusedDays) / daysInMonth) * 100) / 100;
+  return { creditUsd, unusedDays, daysInMonth, applies: creditUsd > 0 };
+}

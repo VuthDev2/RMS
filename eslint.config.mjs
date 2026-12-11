@@ -30,6 +30,7 @@ const eslintConfig = [
       "node_modules/**",
       ".next/**",
       ".next-verify/**",
+      ".next-qa/**",
       ".github/modernize/**",
       "out/**",
       "build/**",

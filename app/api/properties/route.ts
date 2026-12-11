@@ -184,6 +184,8 @@ export async function PUT(req: Request) {
       lateFeeType,
       lateFeeValue,
       lateFeeCapUsd,
+      electricTariffMode,
+      waterTariffMode,
     } = body;
 
     // Recurring fixed fees (WiFi, parking, …) are stored as a small JSON list.
@@ -218,6 +220,9 @@ export async function PUT(req: Request) {
         ? null
         : Math.max(0, Number(lateFeeCapUsd) || 0);
 
+    const normalizedElectricTariffMode = ["flat", "edc_tiered"].includes(String(electricTariffMode)) ? String(electricTariffMode) : null;
+    const normalizedWaterTariffMode = ["flat", "ppwsa_tiered"].includes(String(waterTariffMode)) ? String(waterTariffMode) : null;
+
     const updated = await sql`
       UPDATE properties
       SET 
@@ -227,6 +232,8 @@ export async function PUT(req: Request) {
         phone = COALESCE(${phone}, phone),
         electric_rate_khr = COALESCE(${electricRateKhr}, electric_rate_khr),
         water_rate_khr = COALESCE(${waterRateKhr}, water_rate_khr),
+        electric_tariff_mode = COALESCE(${normalizedElectricTariffMode}, electric_tariff_mode),
+        water_tariff_mode = COALESCE(${normalizedWaterTariffMode}, water_tariff_mode),
         garbage_fee_khr = COALESCE(${garbageFeeKhr}, garbage_fee_khr),
         exchange_rate = COALESCE(${exchangeRate}, exchange_rate),
         default_rent_usd = COALESCE(${defaultRentUsd}, default_rent_usd),
