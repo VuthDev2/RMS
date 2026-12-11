@@ -1,18 +1,29 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Loader2, Lock, ArrowLeft } from 'lucide-react';
 import { AuthLayout, AuthLink } from '@/components/auth/auth-layout';
 import { AuthField } from '@/components/auth/auth-field';
 import { AuthAlert } from '@/components/auth/auth-alert';
-import { createClient } from '@/lib/supabase/client';
+import { authClient } from '@/lib/auth/client';
 import { useLanguage } from '@/contexts/language-context';
 import { authCopy } from '@/lib/i18n/auth';
 
 export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={null}>
+      <ResetPasswordContent />
+    </Suspense>
+  );
+}
+
+function ResetPasswordContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const token = searchParams.get('token') ?? '';
+  const tokenError = searchParams.get('error');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -22,6 +33,10 @@ export default function ResetPasswordPage() {
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!token || tokenError) {
+      setError(copy.reset.unable);
+      return;
+    }
     if (password !== confirmPassword) {
       setError(copy.reset.mismatch);
       return;
@@ -33,10 +48,12 @@ export default function ResetPasswordPage() {
     setIsLoading(true);
     setError('');
     try {
-      const supabase = createClient();
-      const { error: updateError } = await supabase.auth.updateUser({ password });
+      const { error: updateError } = await authClient.resetPassword({
+        newPassword: password,
+        token,
+      });
       if (updateError) {
-        setError(updateError.message);
+        setError(updateError.message || copy.reset.unable);
         return;
       }
       router.push('/login?reset=success');

@@ -6,7 +6,7 @@ import { Loader2, Mail, ArrowLeft } from 'lucide-react';
 import { AuthLayout, AuthLink } from '@/components/auth/auth-layout';
 import { AuthField } from '@/components/auth/auth-field';
 import { AuthAlert } from '@/components/auth/auth-alert';
-import { createClient } from '@/lib/supabase/client';
+import { authClient } from '@/lib/auth/client';
 import { useLanguage } from '@/contexts/language-context';
 import { authCopy } from '@/lib/i18n/auth';
 
@@ -23,12 +23,12 @@ export default function ForgotPasswordPage() {
     setIsLoading(true);
     setError('');
     try {
-      const supabase = createClient();
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/auth/callback?next=/reset`,
+      const { error: resetError } = await authClient.requestPasswordReset({
+        email,
+        redirectTo: `${window.location.origin}/reset`,
       });
       if (resetError) {
-        setError(resetError.message);
+        setError(resetError.message || copy.forgot.unable);
       } else {
         setIsSent(true);
       }

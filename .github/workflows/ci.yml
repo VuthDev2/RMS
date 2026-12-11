@@ -22,11 +22,6 @@ jobs:
 
     env:
       NEXT_TELEMETRY_DISABLED: '1'
-      # Dummy values so lib/supabase/config.ts does not throw while prerendering.
-      # They are deliberately *not* placeholder-shaped (see PLACEHOLDER_VALUES),
-      # and no real credentials are needed: CI never talks to Supabase.
-      NEXT_PUBLIC_SUPABASE_URL: https://ci.invalid.supabase.co
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-anon-key-not-a-real-credential
       DATABASE_URL: postgresql://ci:ci@localhost/ci?sslmode=require
       NEON_AUTH_BASE_URL: https://ci.neonauth.example.com
       NEON_AUTH_COOKIE_SECRET: ci-only-cookie-secret-not-a-production-credential
