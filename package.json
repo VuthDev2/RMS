@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm run lint && npm test",
     "migrate:maintenance": "node scripts/migrations/migrate-neon.mjs migrations/001_add_maintenance_fields.sql",
     "migrate:payments": "node scripts/migrations/migrate-neon.mjs migrations/002_payment_alert_idempotency.sql",
     "migrate:technicians": "node scripts/migrations/migrate-neon.mjs migrations/003_technicians.sql",

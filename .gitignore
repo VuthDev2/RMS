@@ -23,6 +23,7 @@ node_modules/
 dist/
 tsconfig.tsbuildinfo
 
-# Claude Code local config (contains session data, not for source control)
+# Claude Code / agent local config (contains session data, not for source control)
 .claude/
+.freebuff/
 .neon

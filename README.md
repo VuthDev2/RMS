@@ -135,6 +135,9 @@ Schema changes live in `migrations/` as ordered, reviewable SQL files:
 | `005_tenancies_deposits.sql` | Tenancy records, deposits and move-out settlement |
 | `006_reminder_log.sql` | Daily reminder de-duplication log |
 | `007_maintenance_expense_link.sql` | Links posted maintenance expenses to their ticket so cost edits stay in sync |
+| `008_tariff_modes.sql` | Utility tariff modes per property and room |
+| `009_landlord_workflow.sql` | Landlord workflow fields and lease renewal support |
+| `010_invoice_lines.sql` | Normalized invoice line items |
 
 Apply them with `npm run migrate` (runs `scripts/migrations/migrate-neon.mjs` against `DATABASE_URL`), or
 call `npm run migrate:<name>` for a single file. Because migrations are additive SQL, they are
@@ -154,6 +157,7 @@ safe to run against a fresh branch and can be reviewed in a pull request like an
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm test` | Unit tests (Vitest, single run) |
 | `npm run test:watch` | Vitest in watch mode |
+| `npm run check` | Run typecheck, lint, and unit tests together |
 | `npm run migrate` | Apply all pending migrations |
 | `npm run migrate:maintenance` / `:payments` / `:technicians` / `:ledger` | Apply one migration |
 | `npm run db:inspect` | Print tables, columns and row counts from the database |
@@ -221,21 +225,18 @@ lib/
   portal/            signed portal links and token verification
   security/          constant-time secret comparison
   dashboard/         dashboard aggregations
-  portfolio/         marketing content data
-  supabase/          legacy Supabase clients, still used by a few auth screens
+  tenancy/           deposits, lease renewal, move-out settlement
+  automation/        scheduled billing and arrears reminder digests
 migrations/          ordered SQL schema migrations (applied via scripts/migrations)
 scripts/
   migrations/        migration runner and one-off schema scripts
   db/                seed, inspection and connectivity utilities
+docs/                architecture and workflow design notes (`docs/ARCHITECTURE.md`)
 supabase/            historical Supabase schema and seed data (reference only)
-tests/unit/          Vitest unit tests for billing, payments, portal and security logic
+tests/unit/          Vitest unit tests for billing, tenancy, payments, portal and security logic
 ```
 
-Build output is not part of the codebase. `.next/` (from `npm run build`), the one-off
-`.next-verify/` verification build, and `node_modules/` are generated and ignored by git;
-they were committed once by mistake, so if you see those paths in an older checkout, delete
-them rather than editing them. `.gitattributes` marks such artifacts as vendored so they
-never appear in GitHub's language statistics.
+Build output (`.next/`, `.next-verify/`, `.next-qa/`) and `node_modules/` are generated and ignored by git. `.gitattributes` marks generated artifacts as vendored so they stay out of GitHub's language statistics.
 
 ---
 
