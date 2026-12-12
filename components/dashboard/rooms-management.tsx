@@ -1030,7 +1030,7 @@ Thank you!`;
             </h1>
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-muted text-muted-foreground border border-border">
               <Building2 className="size-3 text-primary" />
-              {t.dash_property_badge}
+              {propertyName || t.dash_property_badge}
             </span>
           </div>
           <p className="text-xs text-muted-foreground mt-1">
@@ -1058,7 +1058,10 @@ Thank you!`;
             <Building2 className="size-3.5 text-muted-foreground" />
           </div>
           <div className="text-xl font-semibold tracking-tight text-foreground">
-            {stats.total} <span className="text-xs font-normal text-muted-foreground">{t.unit}</span>
+            {stats.total}{' '}
+            <span className="text-xs font-normal text-muted-foreground">
+              {language === 'kh' ? t.unit : stats.total === 1 ? 'Unit' : 'Units'}
+            </span>
           </div>
           <div className="text-xs text-muted-foreground">
             {stats.occupied} {t.occupied} · {stats.vacant} {t.vacant} ({stats.occupancyRate}%)
@@ -1087,16 +1090,21 @@ Thank you!`;
             <CheckCircle2 className="size-3.5 text-blue-600" />
           </div>
           <div className="text-xl font-semibold tracking-tight text-foreground font-mono">
-            {stats.paidCount} <span className="text-xs font-normal text-muted-foreground">/ {stats.occupied} {t.unit}</span>
+            {stats.paidCount}{' '}
+            <span className="text-xs font-normal text-muted-foreground">
+              / {stats.occupied} {language === 'kh' ? t.unit : stats.occupied === 1 ? 'Unit' : 'Units'}
+            </span>
           </div>
           <div className="text-xs text-muted-foreground">
             {stats.unpaidCount > 0 ? (
               <span className="text-rose-600 dark:text-rose-400 font-medium">
-                {stats.unpaidCount} បន្ទប់មិនទាន់បង់ (${stats.unpaidAmountUsd.toFixed(2)})
+                {language === 'kh'
+                  ? `${stats.unpaidCount} បន្ទប់មិនទាន់បង់ ($${stats.unpaidAmountUsd.toFixed(2)})`
+                  : `${stats.unpaidCount} unpaid ($${stats.unpaidAmountUsd.toFixed(2)})`}
               </span>
             ) : (
               <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                ✓ ប្រមូលបានគ្រប់បន្ទប់
+                {language === 'kh' ? '✓ ប្រមូលបានគ្រប់បន្ទប់' : '✓ All rooms collected'}
               </span>
             )}
           </div>
@@ -1109,7 +1117,10 @@ Thank you!`;
             <Zap className="size-3.5 text-muted-foreground" />
           </div>
           <div className="text-xl font-semibold tracking-tight text-foreground font-mono">
-            {stats.metersRecordedCount} <span className="text-xs font-normal text-muted-foreground">/ {stats.occupied} {t.unit}</span>
+            {stats.metersRecordedCount}{' '}
+            <span className="text-xs font-normal text-muted-foreground">
+              / {stats.occupied} {language === 'kh' ? t.unit : stats.occupied === 1 ? 'Unit' : 'Units'}
+            </span>
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground font-mono">
             <span className="whitespace-nowrap">⚡ {stats.totalKwh} kWh</span>
@@ -1393,22 +1404,13 @@ Thank you!`;
                                   ${room.invoiceTotalUsd?.toFixed(2)}
                                 </span>
                               </div>
-                              <div className="flex items-center justify-between">
+                              <div>
                                 <span className={cn(
                                   "text-xs font-semibold",
                                   isPaid ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
                                 )}>
                                   {isPaid ? t.rooms_bill_paid : t.rooms_bill_unpaid}
                                 </span>
-
-                                {!isPaid && (
-                                  <button
-                                    onClick={() => handleTogglePaid(room)}
-                                    className="text-xs font-medium text-primary hover:underline cursor-pointer"
-                                  >
-                                    {language === 'kh' ? 'កត់បង់' : 'Paid'}
-                                  </button>
-                                )}
                               </div>
                             </div>
 
@@ -1601,7 +1603,9 @@ Thank you!`;
                                     : "bg-rose-500/10 text-rose-600 border-rose-500/20"
                                 )}
                               >
-                                {isPaid ? `បានបង់ $${room.invoiceTotalUsd?.toFixed(2)}` : `ជំពាក់ $${room.invoiceTotalUsd?.toFixed(2)}`}
+                                {isPaid
+                                  ? `${language === 'kh' ? 'បានបង់' : 'Paid'} $${room.invoiceTotalUsd?.toFixed(2)}`
+                                  : `${language === 'kh' ? 'ជំពាក់' : 'Due'} $${room.invoiceTotalUsd?.toFixed(2)}`}
                               </Badge>
                             ) : (
                               <Badge variant="outline" className="text-xs text-muted-foreground">
@@ -1651,7 +1655,9 @@ Thank you!`;
                                       isPaid ? "text-muted-foreground" : "text-emerald-600 font-semibold"
                                     )}
                                   >
-                                    {isPaid ? 'កែជាមិនទាន់បង់' : 'កត់ថាបានបង់'}
+                                    {isPaid
+                                      ? (language === 'kh' ? 'កែជាមិនទាន់បង់' : 'Mark Unpaid')
+                                      : (language === 'kh' ? 'កត់ថាបានបង់' : 'Mark Paid')}
                                   </Button>
                                 </>
                               ) : (
@@ -1963,7 +1969,9 @@ Thank you!`;
                           ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
                           : "bg-rose-500/10 text-rose-600 border-rose-500/20"
                       )}>
-                        {room360Modal.invoiceStatus === 'paid' ? '✓ បានបង់រួច' : '⚠️ មិនទាន់បង់'}
+                        {room360Modal.invoiceStatus === 'paid'
+                          ? (language === 'kh' ? '✓ បានបង់រួច' : '✓ Paid')
+                          : (language === 'kh' ? '⚠️ មិនទាន់បង់' : 'Unpaid')}
                       </Badge>
                     </div>
 
@@ -2237,7 +2245,9 @@ Thank you!`;
                   )}
                 >
                   <CheckCircle2 className="size-4 mr-1.5" />
-                  {invoiceModalRoom.invoiceStatus === 'paid' ? 'កែថា "មិនទាន់បង់"' : '💵 កត់ត្រាថា "បានបង់រួច"'}
+                  {invoiceModalRoom.invoiceStatus === 'paid'
+                    ? (language === 'kh' ? 'កែថា "មិនទាន់បង់"' : 'Mark as Unpaid')
+                    : (language === 'kh' ? '💵 កត់ត្រាថា "បានបង់រួច"' : 'Mark as Paid')}
                 </Button>
 
                 <Button
