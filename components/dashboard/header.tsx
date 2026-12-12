@@ -208,7 +208,7 @@ export function Header({
 
   return (
     <>
-      <header className="dashboard-header sticky top-0 z-40 flex h-16 w-full shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-3 sm:px-5 lg:px-8">
+      <header className="dashboard-header print:hidden sticky top-0 z-40 flex h-16 w-full shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-3 sm:px-5 lg:px-8">
         {/* Left: Sidebar Toggle & Search Trigger */}
         <div className="flex items-center gap-2 flex-1 max-w-md min-w-0">
           {/* Mobile Hamburger Button */}

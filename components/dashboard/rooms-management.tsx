@@ -373,14 +373,27 @@ export function RoomsManagement({
 
   // Handle Mark as Paid
   const handleTogglePaid = async (room: RoomRecord) => {
+    if (!room.invoiceId) {
+      toast.error(
+        language === 'kh'
+          ? 'មិនទាន់មានវិក្កយបត្រសម្រាប់បន្ទប់នេះទេ — សូមបញ្ចូលកុងទ័រ ឬបង្កើតវិក្កយបត្រជាមុន'
+          : 'No invoice for this room yet — enter meter readings or generate invoices first',
+        { description: room.roomNumber }
+      );
+      return;
+    }
+
     const nextStatus = room.invoiceStatus === 'paid' ? 'unpaid' : 'paid';
     try {
-      if (room.invoiceId) {
-        await fetch(`/api/invoices/${room.invoiceId}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status: nextStatus }),
-        });
+      const res = await fetch(`/api/invoices/${room.invoiceId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.success === false) {
+        toast.error(data.error || (language === 'kh' ? 'មិនអាចធ្វើបច្ចុប្បន្នភាពការបង់ប្រាក់បានទេ' : 'Failed to update payment status'));
+        return;
       }
       setRooms(prev =>
         prev.map(r => (r.id === room.id ? { ...r, invoiceStatus: nextStatus } : r))
@@ -396,6 +409,7 @@ export function RoomsManagement({
       );
     } catch (err) {
       console.error(err);
+      toast.error(language === 'kh' ? 'មានបញ្ហាក្នុងការភ្ជាប់ម៉ាស៊ីនមេ' : 'Network error updating payment');
     }
   };
 
@@ -527,9 +541,16 @@ export function RoomsManagement({
         setLoading(true);
         fetchRooms();
         toast.success(language === 'kh' ? 'បានចុះឈ្មោះអ្នកជួលថ្មី' : 'Tenant checked in');
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        toast.error(
+          errData.error ||
+            (language === 'kh' ? 'មិនអាចចុះឈ្មោះអ្នកជួលបានទេ' : 'Failed to check in tenant')
+        );
       }
     } catch (err) {
       console.error(err);
+      toast.error(language === 'kh' ? 'មានបញ្ហាក្នុងការភ្ជាប់ម៉ាស៊ីនមេ' : 'Network error during check-in');
     } finally {
       setFormSubmitting(false);
     }
@@ -852,9 +873,16 @@ Thank you!`;
         setLoading(true);
         fetchRooms();
         toast.success(language === 'kh' ? 'បានរក្សាទុកការអានម៉ែត្រ' : 'Meter reading saved');
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        toast.error(
+          errData.error ||
+            (language === 'kh' ? 'មិនអាចរក្សាទុកការអានម៉ែត្របានទេ' : 'Failed to save meter reading')
+        );
       }
     } catch (err) {
       console.error(err);
+      toast.error(language === 'kh' ? 'មានបញ្ហាក្នុងការភ្ជាប់ម៉ាស៊ីនមេ' : 'Network error saving meter reading');
     } finally {
       setQuickMeterSubmitting(false);
     }
@@ -2834,9 +2862,13 @@ Thank you!`;
       <Dialog open={!!doorQrModalRoom} onOpenChange={() => setDoorQrModalRoom(null)}>
         <DialogContent className="max-w-md p-6 rounded-2xl bg-card border-border shadow-2xl">
           {doorQrModalRoom && (() => {
-            const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
-            const portalUrl = `${origin}/portal/${doorQrModalRoom.roomNumber}`;
-            const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(portalUrl)}`;
+            const portalUrl = portalLinks[doorQrModalRoom.id] || '';
+            if (!portalUrl && propertyId) {
+              void resolvePortalLink(doorQrModalRoom);
+            }
+            const qrUrl = portalUrl
+              ? `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(portalUrl)}`
+              : '';
             const floorLabel = getFloorLabel(doorQrModalRoom.floor);
             const roomTypeLabel = getRoomTypeLabel(doorQrModalRoom.roomType);
 
@@ -2888,21 +2920,27 @@ Thank you!`;
                   {/* QR Code Container */}
                   <div className="flex flex-col items-center justify-center py-1">
                     <div className="p-3 bg-white rounded-xl border-2 border-foreground/90 shadow-xs inline-block">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- QR codes must be pixel-exact; the image optimizer can resize them out of scannability. */}
-                      <img
-                        src={qrUrl}
-                        alt={`Room ${doorQrModalRoom.roomNumber} QR Code`}
-                        className="size-36 object-contain"
-                        onError={(e) => {
-                          (e.target as HTMLElement).style.display = 'none';
-                        }}
-                      />
+                      {qrUrl ? (
+                        /* eslint-disable-next-line @next/next/no-img-element -- QR codes must be pixel-exact; the image optimizer can resize them out of scannability. */
+                        <img
+                          src={qrUrl}
+                          alt={`Room ${doorQrModalRoom.roomNumber} QR Code`}
+                          className="size-36 object-contain"
+                          onError={(e) => {
+                            (e.target as HTMLElement).style.display = 'none';
+                          }}
+                        />
+                      ) : (
+                        <div className="size-36 flex items-center justify-center text-xs text-muted-foreground">
+                          {language === 'kh' ? 'កំពុងបង្កើត QR...' : 'Generating QR...'}
+                        </div>
+                      )}
                     </div>
                     <div className="mt-2 text-xs font-bold text-foreground flex items-center gap-1.5">
                       <span>{language === 'kh' ? 'ស្កេនដើម្បីចូលផតថលបន្ទប់' : 'Scan for Tenant Portal'}</span>
                     </div>
                     <div className="text-xs text-muted-foreground font-mono truncate max-w-[260px]">
-                      {portalUrl}
+                      {portalUrl || (language === 'kh' ? 'កំពុងបង្កើតតំណភ្ជាប់សុវត្ថិភាព...' : 'Signing secure portal link...')}
                     </div>
                   </div>
 

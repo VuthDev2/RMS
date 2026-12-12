@@ -1,29 +1,18 @@
-# v0 sandbox internal files
-__v0_runtime_loader.js
-__v0_devtools.tsx
-__v0_jsx-dev-runtime.ts
-.npmrc
-.snowflake/
-.v0-trash/
-.vercel/
-next.user-config.*
-
 # Environment variables
+.env
 .env*.local
 
-# Common ignores
+# Dependencies & build artifacts
 node_modules/
 .next/
 .next-verify/
 .next-qa/
-.DS_Store
-
-# Build artifacts & env
-.env
 dist/
 tsconfig.tsbuildinfo
+next.user-config.*
 
-# Claude Code / agent local config (contains session data, not for source control)
-.claude/
-.freebuff/
+# Platform & tooling
+.DS_Store
+.npmrc
+.vercel/
 .neon

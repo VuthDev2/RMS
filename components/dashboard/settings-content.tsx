@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { useLanguage } from '@/contexts/language-context';
 import { authClient } from '@/lib/auth/client';
+import { utilityCostKhr } from '@/lib/billing/tariffs';
 
 
 interface SettingsContentProps {
@@ -175,15 +176,27 @@ export function SettingsContent({ title: _title, tier: _tier = 'normal' }: Setti
     const elRate = parseInt(electricityRate, 10) || 1000;
     const wtRate = parseInt(waterRate, 10) || 2000;
     const gbFee = parseInt(garbageFee, 10) || 5000;
+    const fixedUsd = fixedFees.reduce((sum, fee) => sum + (Number(fee.amountUsd) || 0), 0);
 
     const sampleKwh = 75;
     const sampleWaterM3 = 8;
 
-    const elCostKhr = sampleKwh * elRate;
-    const wtCostKhr = sampleWaterM3 * wtRate;
+    const elCostKhr = utilityCostKhr({
+      kind: 'electric',
+      usage: sampleKwh,
+      mode: electricTariffMode,
+      flatRateKhr: elRate,
+    });
+    const wtCostKhr = utilityCostKhr({
+      kind: 'water',
+      usage: sampleWaterM3,
+      mode: waterTariffMode,
+      flatRateKhr: wtRate,
+    });
     const rentKhr = rentUsd * exRate;
+    const fixedKhr = Math.round(fixedUsd * exRate);
 
-    const totalKhr = rentKhr + elCostKhr + wtCostKhr + gbFee;
+    const totalKhr = rentKhr + elCostKhr + wtCostKhr + gbFee + fixedKhr;
     const totalUsd = (totalKhr / exRate).toFixed(2);
 
     return {
@@ -194,11 +207,12 @@ export function SettingsContent({ title: _title, tier: _tier = 'normal' }: Setti
       sampleWaterM3,
       wtCostKhr,
       gbFee,
+      fixedUsd,
       totalKhr,
       totalUsd,
       exRate
     };
-  }, [exchangeRate, electricityRate, waterRate, garbageFee, defaultRent]);
+  }, [exchangeRate, electricityRate, waterRate, garbageFee, defaultRent, electricTariffMode, waterTariffMode, fixedFees]);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300 w-full pb-16">
@@ -291,10 +305,9 @@ export function SettingsContent({ title: _title, tier: _tier = 'normal' }: Setti
 
                 <div className="space-y-1.5">
                   <Label className="text-xs font-medium text-foreground">
-                    {t.settings_field_owner_name} *
+                    {t.settings_field_owner_name}
                   </Label>
                   <Input
-                    required
                     value={landlordName}
                     onChange={(e) => setLandlordName(e.target.value)}
                     placeholder={language === 'kh' ? 'ឈ្មោះម្ចាស់ផ្ទះ' : 'Owner / Manager name'}
@@ -876,7 +889,7 @@ export function SettingsContent({ title: _title, tier: _tier = 'normal' }: Setti
                   <Phone className="size-3" /> {landlordPhone || '—'}
                 </div>
                 <div className="text-xs text-muted-foreground truncate">
-                  {street}, {sangkat}, {khan}, {province}
+                  {[street, sangkat, khan, province].filter(Boolean).join(', ') || '—'}
                 </div>
               </div>
 
@@ -887,17 +900,33 @@ export function SettingsContent({ title: _title, tier: _tier = 'normal' }: Setti
                   <span className="font-mono font-medium text-foreground">${previewCalc.rentUsd.toFixed(2)}</span>
                 </div>
                 <div className="flex items-center justify-between text-muted-foreground">
-                  <span>{language === 'kh' ? 'ថ្លៃភ្លើង:' : 'Electricity:'} {previewCalc.sampleKwh} kWh × {parseInt(electricityRate, 10).toLocaleString()} ៛</span>
+                  <span>
+                    {language === 'kh' ? 'ថ្លៃភ្លើង:' : 'Electricity:'}{' '}
+                    {electricTariffMode === 'edc_tiered'
+                      ? `${previewCalc.sampleKwh} kWh (EDC)`
+                      : `${previewCalc.sampleKwh} kWh × ${(parseInt(electricityRate, 10) || 0).toLocaleString()} ៛`}
+                  </span>
                   <span className="font-mono font-medium text-foreground">{previewCalc.elCostKhr.toLocaleString()} ៛</span>
                 </div>
                 <div className="flex items-center justify-between text-muted-foreground">
-                  <span>{language === 'kh' ? 'ថ្លៃទឹក:' : 'Water:'} {previewCalc.sampleWaterM3} m³ × {parseInt(waterRate, 10).toLocaleString()} ៛</span>
+                  <span>
+                    {language === 'kh' ? 'ថ្លៃទឹក:' : 'Water:'}{' '}
+                    {waterTariffMode === 'ppwsa_tiered'
+                      ? `${previewCalc.sampleWaterM3} m³ (PPWSA)`
+                      : `${previewCalc.sampleWaterM3} m³ × ${(parseInt(waterRate, 10) || 0).toLocaleString()} ៛`}
+                  </span>
                   <span className="font-mono font-medium text-foreground">{previewCalc.wtCostKhr.toLocaleString()} ៛</span>
                 </div>
                 <div className="flex items-center justify-between text-muted-foreground">
                   <span>{language === 'kh' ? 'សេវាសំរាម:' : 'Garbage Fee:'}</span>
                   <span className="font-mono font-medium text-foreground">{previewCalc.gbFee.toLocaleString()} ៛</span>
                 </div>
+                {previewCalc.fixedUsd > 0 && (
+                  <div className="flex items-center justify-between text-muted-foreground">
+                    <span>{language === 'kh' ? 'កម្រៃថេរផ្សេងៗ:' : 'Fixed Fees:'}</span>
+                    <span className="font-mono font-medium text-foreground">${previewCalc.fixedUsd.toFixed(2)}</span>
+                  </div>
+                )}
 
                 <div className="pt-2 border-t border-border/40 flex items-center justify-between font-bold text-xs text-foreground">
                   <span>{language === 'kh' ? 'សរុបត្រូវបង់:' : 'Total Due:'}</span>

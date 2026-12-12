@@ -33,9 +33,12 @@ export function printReport(options: PrintReportOptions): boolean {
     : '';
 
   win.document.write(`<!doctype html><html><head><title>${escape(title)}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&display=swap" rel="stylesheet" />
     <style>
       * { box-sizing: border-box; }
-      body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 28px; color: #111; }
+      body { font-family: "Kantumruy Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 28px; color: #111; }
       h1 { font-size: 20px; margin: 0 0 4px; }
       .sub { color: #666; font-size: 12px; margin: 0 0 18px; }
       table { width: 100%; border-collapse: collapse; font-size: 11px; }

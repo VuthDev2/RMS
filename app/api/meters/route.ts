@@ -104,6 +104,8 @@ export async function GET(req: Request) {
       rates: {
         electricRateKhr: property.electric_rate_khr,
         waterRateKhr: property.water_rate_khr,
+        electricTariffMode: property.electric_tariff_mode || "flat",
+        waterTariffMode: property.water_tariff_mode || "flat",
         garbageFeeKhr: property.garbage_fee_khr,
         exchangeRate: property.exchange_rate,
       },

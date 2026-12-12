@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { useLanguage } from '@/contexts/language-context';
 
 interface AlertRow {
   id: string;
@@ -30,6 +31,8 @@ interface OpenInvoice {
 }
 
 export function PaywayAlertsPanel() {
+  const { language } = useLanguage();
+  const isKh = language === 'kh';
   const [alerts, setAlerts] = useState<AlertRow[]>([]);
   const [openInvoices, setOpenInvoices] = useState<OpenInvoice[]>([]);
   const [configured, setConfigured] = useState(true);
@@ -92,16 +95,20 @@ export function PaywayAlertsPanel() {
             <Banknote className="size-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-foreground">PayWay payments</h3>
+            <h3 className="text-sm font-bold text-foreground">
+              {isKh ? 'ការជូនដំណឹង PayWay' : 'PayWay Payments'}
+            </h3>
             <p className="text-xs text-muted-foreground">
-              ABA / PayWay alerts matched to invoices by amount
+              {isKh
+                ? 'ការបង់ប្រាក់ ABA / PayWay ដែលផ្គូផ្គងតាមចំនួនទឹកប្រាក់'
+                : 'ABA / PayWay alerts matched to invoices by amount'}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           {unmatched.length > 0 && (
             <Badge className="bg-amber-500/10 text-amber-600 border-amber-500/20 text-xs font-bold">
-              {unmatched.length} to review
+              {unmatched.length} {isKh ? 'ត្រូវពិនិត្យ' : 'to review'}
             </Badge>
           )}
           <Button variant="ghost" size="icon" className="size-9" onClick={load} disabled={loading}>
@@ -114,9 +121,9 @@ export function PaywayAlertsPanel() {
         <div className="flex items-start gap-2 p-3 rounded-lg bg-muted/40 border border-border/60 text-xs text-muted-foreground">
           <Info className="size-3.5 shrink-0 mt-0.5" />
           <span>
-            Set <code className="font-mono">PAYWAY_WEBHOOK_SECRET</code> and post PayWay notifications to{' '}
-            <code className="font-mono">/api/payments/webhook</code> to receive payments automatically.
-            You can still review and match alerts below.
+            {isKh
+              ? 'ការផ្គូផ្គង PayWay ស្វ័យប្រវត្តិមិនទាន់បានបើកដំណើរការនៅឡើយទេ។ អ្នកនៅតែអាចពិនិត្យ និងផ្គូផ្គងការបង់ប្រាក់ខាងក្រោមបាន។'
+              : 'Automatic PayWay matching is not enabled yet. You can still review and match payments manually below.'}
           </span>
         </div>
       )}
@@ -129,11 +136,13 @@ export function PaywayAlertsPanel() {
 
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> Loading payments…
+          <Loader2 className="size-4 animate-spin" /> {isKh ? 'កំពុងផ្ទុក...' : 'Loading payments…'}
         </div>
       ) : unmatched.length === 0 ? (
         <p className="text-xs text-muted-foreground text-center py-6">
-          No unmatched payments. Every recorded payment has been applied to an invoice.
+          {isKh
+            ? 'គ្មានការបង់ប្រាក់មិនទាន់ផ្គូផ្គងទេ។ ការបង់ប្រាក់ទាំងអស់ត្រូវបានអនុវត្តរួចរាល់។'
+            : 'No unmatched payments. Every recorded payment has been applied to an invoice.'}
         </p>
       ) : (
         <div className="space-y-2">

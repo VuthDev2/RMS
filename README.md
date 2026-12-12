@@ -1,4 +1,4 @@
-# RMS — Room Rental Management System
+# BONTOB — Room Rental Management System
 
 A multi-tenant platform for running residential rental properties end to end: rooms,
 tenants, leases, rent invoicing, payments, expenses, utilities and maintenance — with a
@@ -28,7 +28,7 @@ self-service tenant portal.
 
 ## Overview
 
-RMS gives a landlord or property operator a single workspace for every building they manage.
+BONTOB gives a landlord or property operator a single workspace for every building they manage.
 Owners see portfolio-wide revenue and occupancy; property managers work the day-to-day;
 technicians receive maintenance assignments; tenants get a lightweight portal for their own
 room, balance and repair requests.
@@ -198,7 +198,7 @@ database.
 ```
 app/
   (auth)/            sign-in, sign-up, verification, password reset
-  (marketing)/       public site: landing, ecosystem, institutional, portfolio, resident
+  (marketing)/       public site: landing, ecosystem, institutional, resident
   api/               route handlers: properties, rooms, residents, invoices,
                      expenses, maintenance, meters, payments, portal, staff, reports
   dashboard/         authenticated workspace (/dashboard) — rooms, residents, invoices,
@@ -213,7 +213,6 @@ components/
   dashboard/         workspace screens (rooms, residents, finance, reports, staff, ...)
   auth/              sign-in and sign-up building blocks
   landing/           marketing page sections
-  portfolio/         marketing case-study sections
   portal/            tenant portal views
   system/            error and empty states
 lib/
@@ -232,7 +231,6 @@ scripts/
   migrations/        migration runner and one-off schema scripts
   db/                seed, inspection and connectivity utilities
 docs/                architecture and workflow design notes (`docs/ARCHITECTURE.md`)
-supabase/            historical Supabase schema and seed data (reference only)
 tests/unit/          Vitest unit tests for billing, tenancy, payments, portal and security logic
 ```
 

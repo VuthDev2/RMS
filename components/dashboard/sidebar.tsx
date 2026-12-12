@@ -194,7 +194,7 @@ export function Sidebar({
     return pathname.startsWith(href);
   };
 
-  if (!mounted) return <aside className="hidden lg:block shrink-0 lg:w-64 border-r border-border bg-card" />;
+  if (!mounted) return <aside className="hidden lg:block print:hidden shrink-0 lg:w-64 border-r border-border bg-card" />;
 
   // Staff only see the modules their role grants. Hidden entries stay hidden
   // even if typed into the address bar — the API rejects them too.
@@ -225,7 +225,7 @@ export function Sidebar({
         initial={false}
         animate={{ width: isExpanded ? 240 : 68 }}
         transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}
-        className="hidden lg:flex flex-col shrink-0 h-full border-r border-border bg-card z-30 overflow-hidden select-none"
+        className="hidden lg:flex print:hidden flex-col shrink-0 h-full border-r border-border bg-card z-30 overflow-hidden select-none"
       >
         {/* Brand Header (Strictly h-16, single flush border-b) */}
         {!isExpanded ? (

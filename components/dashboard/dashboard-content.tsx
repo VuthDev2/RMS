@@ -5,6 +5,7 @@ import Link from 'next/link';
 
 import { useLanguage } from '@/contexts/language-context';
 import { currentBillingMonth } from '@/lib/billing';
+import { StepGuide } from './help-tip';
 import type {
   DashboardInvoice,
   DashboardRoom,
@@ -228,17 +229,18 @@ export function DashboardContent({
 
     const displayUnits = liveRooms.map((r) => {
       const inv = liveInvoices.find((i) => i.room_id === r.id);
+      const isOccupied = r.status !== 'vacant';
       return {
         id: r.id,
-        room: r.room_number.replace(/\D/g, '') || r.room_number,
+        room: r.room_number.replace(/^(room|បន្ទប់)\s*/i, '').trim() || r.room_number,
         tenant: r.tenant_name
           ? formatLocalizedName(r.tenant_name, isKh)
           : r.status === 'vacant'
             ? t.vacant
             : t.rooms_no_tenant,
         phone: r.tenant_phone || '',
-        rent: Number(r.price_usd ?? 0),
-        total: inv ? Number(inv.total_usd) : Number(r.price_usd ?? 0),
+        rent: isOccupied ? Number(r.price_usd ?? 0) : 0,
+        total: inv ? Number(inv.total_usd) : isOccupied ? Number(r.price_usd ?? 0) : 0,
         status: inv ? (inv.status === 'paid' ? 'paid' : 'unpaid') : r.status === 'vacant' ? 'vacant' : 'unpaid',
       };
     });
@@ -372,6 +374,45 @@ export function DashboardContent({
             valueClassName={netCashFlowUsd >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600'}
           />
         </div>
+
+        <StepGuide
+          title={isKh ? 'ការងារប្រចាំខែ (៤ ជំហាន)' : 'Monthly Workflow'}
+          allDoneText={isKh ? 'កិច្ចការប្រចាំខែទាំងអស់បានបញ្ចប់រួចរាល់!' : 'All monthly billing & collection steps are complete!'}
+          steps={[
+            {
+              key: 'tenants',
+              title: isKh ? 'បន្ទប់ និងអ្នកជួល' : 'Rooms & Tenants',
+              hint: isKh ? 'ចុះឈ្មោះអ្នកជួល និងប្រាក់កក់' : 'Register tenants & deposits',
+              href: '/dashboard/residents',
+              state: occupiedUnits > 0 ? 'done' : 'active',
+              cta: isKh ? 'បន្ថែម' : 'Open',
+            },
+            {
+              key: 'meters',
+              title: isKh ? 'កត់ត្រាកុងទ័រ' : 'Record Meters',
+              hint: isKh ? 'បញ្ចូលលេខភ្លើង-ទឹកប្រចាំខែ' : 'Enter electric & water dials',
+              href: '/dashboard/meters',
+              state: totalBilled > 0 ? 'done' : occupiedUnits > 0 ? 'active' : 'todo',
+              cta: isKh ? 'កត់ត្រា' : 'Record',
+            },
+            {
+              key: 'invoices',
+              title: isKh ? 'ចេញវិក្កយបត្រ' : 'Issue Invoices',
+              hint: isKh ? 'ផ្ញើវិក្កយបត្រ និងតំណផតថល' : 'Generate & share bills',
+              href: '/dashboard/payments',
+              state: totalBilled > 0 ? 'done' : 'todo',
+              cta: isKh ? 'មើល' : 'View',
+            },
+            {
+              key: 'collect',
+              title: isKh ? 'ប្រមូលប្រាក់' : 'Collect Rent',
+              hint: isKh ? 'ABA KHQR / ACLEDA / សាច់ប្រាក់' : 'ABA KHQR, ACLEDA, or Cash',
+              href: '/dashboard/payments',
+              state: totalBilled > 0 && unpaidCount === 0 ? 'done' : totalBilled > 0 ? 'active' : 'todo',
+              cta: isKh ? 'ប្រមូល' : 'Collect',
+            },
+          ]}
+        />
 
         {/* Things that need a decision today */}
         {(unpaidCount > 0 || pendingRepairs > 0) && (

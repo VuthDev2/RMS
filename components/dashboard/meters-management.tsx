@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { currentBillingMonth } from '@/lib/billing';
+import { utilityCostKhr, type TariffMode } from '@/lib/billing/tariffs';
 import { Zap, Droplets, Search, CheckCircle2, Copy, Check, Building2, SlidersHorizontal, QrCode, DollarSign, RefreshCw, Save, Calendar, Send, FileCheck2, LayoutGrid, List, RotateCcw, Phone, Receipt } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
@@ -25,13 +26,21 @@ interface MeterRoomRow {
   waterOld: number | string | null;
   waterNew: number | string | null;
   status: string | null;
-  invoice?: { payment_method?: string | null } | null;
+  invoice?: {
+    id?: string;
+    total_usd?: number | string | null;
+    total_khr?: number | string | null;
+    payment_method?: string | null;
+  } | null;
 }
 import { useLanguage } from '@/contexts/language-context';
 import { useConfirm } from '@/contexts/confirm-context';
 
 export interface RoomMeterRecord {
   id: string;
+  invoiceId?: string;
+  invoiceTotalUsd?: number;
+  invoiceTotalKhr?: number;
   roomNumber: string;
   floor: number;
   tenantName: string;
@@ -134,6 +143,8 @@ export function MetersManagement({
   const [copiedSlip, setCopiedSlip] = useState(false);
   const [copiedAccount, setCopiedAccount] = useState(false);
   const [showRateSettings, setShowRateSettings] = useState(false);
+  const [electricTariffMode, setElectricTariffMode] = useState<TariffMode>('flat');
+  const [waterTariffMode, setWaterTariffMode] = useState<TariffMode>('flat');
   const [billingMonth] = useState(currentBillingMonth());
 
   // 1. Fetch live rooms and meter readings
@@ -144,6 +155,9 @@ export function MetersManagement({
         if (data.success && data.rooms) {
         const mapped: RoomMeterRecord[] = data.rooms.map((r: MeterRoomRow) => ({
           id: r.id,
+          invoiceId: r.invoice?.id || undefined,
+          invoiceTotalUsd: r.invoice?.total_usd !== undefined && r.invoice?.total_usd !== null ? Number(r.invoice.total_usd) : undefined,
+          invoiceTotalKhr: r.invoice?.total_khr !== undefined && r.invoice?.total_khr !== null ? Number(r.invoice.total_khr) : undefined,
           roomNumber: r.roomNumber.replace(/^Room\s*/i, ''),
           floor: r.floor || 1,
           tenantName: r.tenantName || (isKh ? 'គ្មានអ្នកជួល' : 'Vacant'),
@@ -176,6 +190,8 @@ export function MetersManagement({
         if (data.rates) {
           setElectricityRateKHR(data.rates.electricRateKhr || 1000);
           setWaterRateKHR(data.rates.waterRateKhr || 2000);
+          setElectricTariffMode((data.rates.electricTariffMode as TariffMode) || 'flat');
+          setWaterTariffMode((data.rates.waterTariffMode as TariffMode) || 'flat');
           setGarbageRateKHR(data.rates.garbageFeeKhr || 4000);
           setExchangeRate(data.rates.exchangeRate || 4100);
         }
@@ -286,15 +302,25 @@ export function MetersManagement({
     const electricityUsage = Math.max(0, record.electricity.newReading - record.electricity.oldReading);
     const waterUsage = Math.max(0, record.water.newReading - record.water.oldReading);
 
-    const electricityCostKHR = electricityUsage * electricityRateKHR;
-    const waterCostKHR = waterUsage * waterRateKHR;
+    const electricityCostKHR = utilityCostKhr({
+      kind: 'electric',
+      usage: electricityUsage,
+      mode: electricTariffMode,
+      flatRateKhr: electricityRateKHR,
+    });
+    const waterCostKHR = utilityCostKhr({
+      kind: 'water',
+      usage: waterUsage,
+      mode: waterTariffMode,
+      flatRateKhr: waterRateKHR,
+    });
     const garbageCostKHR = record.garbageFeeKHR || garbageRateKHR;
 
     const totalUtilitiesKHR = electricityCostKHR + waterCostKHR + garbageCostKHR;
     const totalUtilitiesUSD = totalUtilitiesKHR / exchangeRate;
 
-    const totalBillUSD = record.roomRentUSD + totalUtilitiesUSD;
-    const totalBillKHR = Math.round((totalBillUSD * exchangeRate) / 100) * 100;
+    const totalBillUSD = record.invoiceTotalUsd ?? (record.roomRentUSD + totalUtilitiesUSD);
+    const totalBillKHR = record.invoiceTotalKhr ?? Math.round((totalBillUSD * exchangeRate) / 100) * 100;
 
     return {
       electricityUsage,
@@ -310,7 +336,7 @@ export function MetersManagement({
       totalBillUSD,
       totalBillKHR,
     };
-  }, [electricityRateKHR, waterRateKHR, garbageRateKHR, exchangeRate]);
+  }, [electricityRateKHR, waterRateKHR, electricTariffMode, waterTariffMode, garbageRateKHR, exchangeRate]);
 
   const handleReadingChange = (
     id: string,
@@ -347,21 +373,30 @@ export function MetersManagement({
     if (rec) {
       const bill = calculateBill(rec);
       try {
-        await fetch('/api/meters/invoice', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            roomId: id,
-            monthYear: billingMonth,
-            roomRentUsd: rec.roomRentUSD,
-            electricCostKhr: bill.electricityCostKHR,
-            waterCostKhr: bill.waterCostKHR,
-            garbageCostKhr: bill.garbageCostKHR,
-            totalKhr: bill.totalBillKHR,
-            totalUsd: bill.totalBillUSD,
-            status: 'paid',
-          }),
-        });
+        const res = rec.invoiceId
+          ? await fetch(`/api/invoices/${rec.invoiceId}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ status: 'paid', paymentMethod: 'ABA KHQR' }),
+            })
+          : await fetch('/api/meters/invoice', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                roomId: id,
+                monthYear: billingMonth,
+                roomRentUsd: rec.roomRentUSD,
+                electricCostKhr: bill.electricityCostKHR,
+                waterCostKhr: bill.waterCostKHR,
+                garbageCostKhr: bill.garbageCostKHR,
+                totalKhr: bill.totalBillKHR,
+                totalUsd: bill.totalBillUSD,
+                status: 'paid',
+              }),
+            });
+        if (!res.ok) {
+          throw new Error('Failed to update invoice');
+        }
         toast.success(isKh ? 'បានសម្គាល់ថាបានបង់ប្រាក់' : 'Invoice marked as paid');
       } catch (err) {
         console.error('Failed to persist invoice:', err);
@@ -385,21 +420,29 @@ export function MetersManagement({
     if (rec) {
       const bill = calculateBill(rec);
       try {
-        await fetch('/api/meters/invoice', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            roomId: id,
-            monthYear: billingMonth,
-            roomRentUsd: rec.roomRentUSD,
-            electricCostKhr: bill.electricityCostKHR,
-            waterCostKhr: bill.waterCostKHR,
-            garbageCostKhr: bill.garbageCostKHR,
-            totalKhr: bill.totalBillKHR,
-            totalUsd: bill.totalBillUSD,
-            status: 'unpaid',
-          }),
-        });
+        if (rec.invoiceId) {
+          await fetch(`/api/invoices/${rec.invoiceId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'unpaid' }),
+          });
+        } else {
+          await fetch('/api/meters/invoice', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              roomId: id,
+              monthYear: billingMonth,
+              roomRentUsd: rec.roomRentUSD,
+              electricCostKhr: bill.electricityCostKHR,
+              waterCostKhr: bill.waterCostKHR,
+              garbageCostKhr: bill.garbageCostKHR,
+              totalKhr: bill.totalBillKHR,
+              totalUsd: bill.totalBillUSD,
+              status: 'unpaid',
+            }),
+          });
+        }
       } catch (err) {
         console.error('Failed to update invoice status:', err);
       }
@@ -612,7 +655,7 @@ Thank you!`;
             ${stats.totalBilledUSD.toFixed(2)}
           </div>
           <div className="text-xs text-muted-foreground font-mono">
-            ≈ {stats.totalBilledKHR.toLocaleString()} ៛ ({isKh ? 'អត្រា 4,100' : 'Rate 4,100'})
+            ≈ {stats.totalBilledKHR.toLocaleString()} ៛ ({isKh ? `អត្រា ${exchangeRate.toLocaleString()}` : `Rate ${exchangeRate.toLocaleString()}`})
           </div>
         </Card>
 
@@ -1475,7 +1518,7 @@ Thank you!`;
 
                 {/* 2. Direct Telegram Share Link */}
                 <a
-                  href={`https://t.me/share/url?url=${encodeURIComponent(`http://localhost:3000/dashboard/meters`)}&text=${encodeURIComponent(getTelegramSlipText(selectedRecord))}`}
+                  href={`https://t.me/share/url?url=${encodeURIComponent(typeof window !== 'undefined' ? `${window.location.origin}/dashboard/meters` : 'https://t.me')}&text=${encodeURIComponent(getTelegramSlipText(selectedRecord))}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold h-9 bg-sky-500/10 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20 transition-colors cursor-pointer"

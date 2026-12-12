@@ -274,7 +274,7 @@ export function ExpensesManagement() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Month Selector */}
           <div className="flex items-center gap-1.5 bg-muted/40 border border-border/80 px-3 py-1 rounded-xl text-xs font-semibold">
             <Calendar className="size-3.5 text-muted-foreground" />
@@ -500,7 +500,7 @@ export function ExpensesManagement() {
         <DialogContent className="max-w-md p-6 rounded-3xl bg-card border border-border/80 shadow-2xl">
           <form onSubmit={handleCreateExpense} className="space-y-4">
             <DialogHeader>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="flex size-9 rounded-xl bg-primary/10 text-primary font-bold items-center justify-center text-sm">
                   <Receipt className="size-5" />
                 </span>

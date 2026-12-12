@@ -229,18 +229,26 @@ export function TenantPortalView({ data }: { data: PortalData }) {
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5 flex-wrap">
-                <span>{isKh ? `ជាន់ទី ${data.room.floor}` : `Floor ${data.room.floor}`}</span>
+                <span>E{Math.max(0, (Number(data.room.floor) || 1) - 1)}</span>
                 <span>•</span>
-                <span>{data.room.type}</span>
+                <span>
+                  {isKh
+                    ? ({ Fan: 'បន្ទប់កង្ហារ', 'Air-Con': 'ម៉ាស៊ីនត្រជាក់', Mezzanine: 'ឡៅតឿ', Studio: 'ស្ទូឌីយោ' }[data.room.type] || data.room.type)
+                    : data.room.type}
+                </span>
                 {data.property.address && (<><span>•</span><span className="truncate">{data.property.address}</span></>)}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0 print:hidden">
-            {data.tenant?.telegram && (
-              <a href={`https://t.me/${data.tenant.telegram.replace(/^@/, '')}`} target="_blank" rel="noreferrer"
-                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-500/10 text-sky-600 hover:bg-sky-500/20 border border-sky-500/20">
-                <Send className="size-3.5" /> Telegram
+            {data.property.phone && (
+              <a
+                href={`https://t.me/+${data.property.phone.replace(/\s+/g, '').replace(/^0/, '855')}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-500/10 text-sky-600 hover:bg-sky-500/20 border border-sky-500/20"
+              >
+                <Send className="size-3.5" /> {isKh ? 'ទាក់ទងម្ចាស់ផ្ទះ' : 'Landlord Telegram'}
               </a>
             )}
             {data.property.phone && (

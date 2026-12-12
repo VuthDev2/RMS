@@ -1,6 +1,6 @@
 'use client';
 
-import { Search, Grid3x3, List, Download, ChevronLeft, ChevronRight, Users, Mail, Phone, AlertCircle, CheckCircle2, Edit2, Trash2, MoreHorizontal, Activity, UserPlus, Wallet, Plus, X, Printer, RefreshCw } from 'lucide-react';
+import { Search, Grid3x3, List, Download, ChevronLeft, ChevronRight, Users, Send, Phone, AlertCircle, CheckCircle2, Edit2, LogOut, MoreHorizontal, Activity, UserPlus, Wallet, Plus, X, Printer, RefreshCw } from 'lucide-react';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useModal } from '@/contexts/modal-context';
 import { toast } from 'sonner';
-import { ResidentFormContent, FinanceContent } from '@/components/modals/modal-contents';
+import { ResidentFormContent } from '@/components/modals/modal-contents';
 import { useLanguage } from '@/contexts/language-context';
 import { LoadingStatus } from '@/components/system/loading-status';
 import { printReport } from '@/lib/billing/print-report';
@@ -40,9 +40,11 @@ import {
 export interface Resident {
   id: string;
   name: string;
+  rawName?: string;
   email: string;
   phone: string;
   room: string;
+  roomId?: string;
   floor: string;
   status: 'Active' | 'Pending' | 'Inactive' | 'Moving-Out';
   joinDate: string;
@@ -52,6 +54,7 @@ export interface Resident {
   workplace?: string;
   nationalId?: string;
   nationality?: string;
+  depositUsd?: number;
   leaseEndDate?: string;
   leaseStatus?: 'open' | 'expiring_soon' | 'expired' | 'month_to_month';
   leaseDaysToEnd?: number | null;
@@ -85,6 +88,7 @@ interface ResidentApiRow {
   full_name: string;
   telegram?: string | null;
   phone: string;
+  room_id?: string | null;
   room_number?: string | null;
   floor?: number | string | null;
   status?: string | null;
@@ -154,9 +158,11 @@ export function ResidentsManagement({ title: _title, description: _description, 
           const mapped: Resident[] = (data.tenants as ResidentApiRow[]).map((t) => ({
             id: t.id,
             name: formatLocalizedName(t.full_name, isKh),
+            rawName: t.full_name,
             email: t.telegram || '',
             phone: t.phone,
-            room: t.room_number ? (t.room_number.replace(/\D/g, '') || t.room_number) : 'N/A',
+            room: t.room_number ? (t.room_number.replace(/^(room|បន្ទប់)\s*/i, '').trim() || t.room_number) : 'N/A',
+            roomId: t.room_id || undefined,
             floor: t.floor ? t.floor.toString() : '1',
             status: t.status === 'Active' ? 'Active' : t.status === 'Moving-Out' ? 'Moving-Out' : 'Pending',
             joinDate: t.start_date ? new Date(t.start_date).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '—',
@@ -165,6 +171,7 @@ export function ResidentsManagement({ title: _title, description: _description, 
             emergencyContact: t.emergency_contact || '—',
             nationalId: t.national_id || '—',
             nationality: t.nationality || 'Cambodian',
+            depositUsd: t.deposit_usd !== null && t.deposit_usd !== undefined ? Number(t.deposit_usd) : 0,
             leaseEndDate: t.lease_end ? new Date(t.lease_end).toISOString().slice(0, 10) : undefined,
             leaseStatus: (t.lease_status as Resident['leaseStatus']) || undefined,
             leaseDaysToEnd: t.lease_days_to_end === null || t.lease_days_to_end === undefined ? null : Number(t.lease_days_to_end),
@@ -531,19 +538,38 @@ export function ResidentsManagement({ title: _title, description: _description, 
               </select>
             </div>
 
-            <Button 
-              variant="outline" 
-              size="sm" 
+            <Button
+              variant="outline"
+              size="sm"
               className="h-9 px-3 rounded-lg border border-border bg-background text-xs font-medium hover:bg-muted transition-all cursor-pointer shadow-2xs flex items-center gap-1.5"
-              onClick={() => openModal({
-                id: 'export',
-                title: isKh ? 'ទាញយកទិន្នន័យអ្នកជួល' : 'Export Resident Data',
-                component: <FinanceContent />,
-                size: 'md'
-              })}
+              onClick={() => {
+                const headers = ['Name', 'Room', 'Floor', 'Phone', 'Telegram', 'National ID', 'Deposit ($)', 'Lease End', 'Status', 'Payment'];
+                const escape = (v: string | number) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                const rows = filteredResidents.map((r) => [
+                  r.name,
+                  r.room,
+                  `E${Math.max(0, (parseInt(r.floor, 10) || 1) - 1)}`,
+                  r.phone,
+                  r.email || '',
+                  r.nationalId || '',
+                  r.depositUsd ?? 0,
+                  r.leaseEndDate || '',
+                  r.status,
+                  r.paymentStatus,
+                ]);
+                const csv = '\uFEFF' + [headers, ...rows].map((row) => row.map(escape).join(',')).join('\n');
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `residents-${new Date().toISOString().slice(0, 10)}.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+                toast.success(isKh ? 'បានទាញយកបញ្ជីអ្នកជួលជា CSV' : 'Exported resident list to CSV');
+              }}
             >
               <Download className="size-3.5" />
-              <span>{isKh ? 'ទាញយកទិន្នន័យ' : 'Export'}</span>
+              <span>{isKh ? 'ទាញយក CSV' : 'Export CSV'}</span>
             </Button>
           </div>
         </div>
@@ -602,7 +628,9 @@ export function ResidentsManagement({ title: _title, description: _description, 
                                 <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors line-clamp-1">{resident.name}</h3>
                                 <div className="flex items-center gap-1.5">
                                   <Badge variant="outline" className="text-micro h-4.5 font-bold border-muted-foreground/20 bg-muted/30 text-muted-foreground px-1.5 rounded-md">{resident.room}</Badge>
-                                  <span className="text-micro font-medium text-muted-foreground/50">Level {resident.floor}</span>
+                                  <span className="text-micro font-medium text-muted-foreground/50">
+                                    E{Math.max(0, (parseInt(resident.floor, 10) || 1) - 1)}
+                                  </span>
                                 </div>
                               </div>
                             </div>
@@ -612,28 +640,34 @@ export function ResidentsManagement({ title: _title, description: _description, 
                                   <MoreHorizontal className="w-4 h-4 text-muted-foreground/40" />
                                 </Button>
                               </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end" className="w-40 rounded-xl p-1.5 border-border/40 shadow-xl bg-background/95 backdrop-blur-xl">
-                                <DropdownMenuItem 
-                                  className="rounded-lg cursor-pointer text-xs font-medium py-2 px-3"
-                                  onClick={() => openModal({
-                                    id: `view-${resident.id}`,
-                                    title: `Resident Profile: ${resident.name}`,
-                                    component: <ResidentFormContent mode="edit" residentName={resident.name} />,
-                                    size: 'lg'
-                                  })}
-                                >
-                                  View Profile
-                                </DropdownMenuItem>
-                                <DropdownMenuItem 
+                              <DropdownMenuContent align="end" className="w-44 rounded-xl p-1.5 border-border/40 shadow-xl bg-background/95 backdrop-blur-xl">
+                                <DropdownMenuItem
                                   className="rounded-lg cursor-pointer text-xs font-medium py-2 px-3"
                                   onClick={() => openModal({
                                     id: `edit-${resident.id}`,
-                                    title: `Edit Resident: ${resident.name}`,
-                                    component: <ResidentFormContent mode="edit" residentName={resident.name} />,
+                                    title: isKh ? `កែប្រែព័ត៌មានអ្នកជួល: ${resident.name}` : `Edit Resident: ${resident.name}`,
+                                    component: (
+                                      <ResidentFormContent
+                                        mode="edit"
+                                        residentName={resident.name}
+                                        resident={{
+                                          id: resident.id,
+                                          fullName: resident.rawName || resident.name,
+                                          phone: resident.phone,
+                                          telegram: resident.email,
+                                          roomId: resident.roomId,
+                                          nationalId: resident.nationalId,
+                                          emergencyContact: resident.emergencyContact,
+                                          nationality: resident.nationality,
+                                          depositUsd: resident.depositUsd,
+                                          leaseEnd: resident.leaseEndDate,
+                                        }}
+                                      />
+                                    ),
                                     size: 'lg'
                                   })}
                                 >
-                                  Edit Details
+                                  {isKh ? 'កែប្រែព័ត៌មាន' : 'Edit Details'}
                                 </DropdownMenuItem>
                                 <DropdownMenuLabel className="border-t border-border/20 mt-1.5 pt-1.5" />
                                 <DropdownMenuItem
@@ -655,7 +689,9 @@ export function ResidentsManagement({ title: _title, description: _description, 
 
                           <div className="space-y-3">
                             <div className="space-y-1">
-                              <p className="text-micro font-bold text-muted-foreground/60 uppercase tracking-wider">ទំនាក់ទំនងបន្ទាន់</p>
+                              <p className="text-micro font-bold text-muted-foreground/60 uppercase tracking-wider">
+                                {isKh ? 'ទំនាក់ទំនងបន្ទាន់' : 'Emergency Contact'}
+                              </p>
                               <p className="text-xs font-medium text-foreground line-clamp-1">{resident.emergencyContact || '—'}</p>
                               <p className="text-xs text-muted-foreground/80 line-clamp-1">{resident.nationality || 'Cambodian'}</p>
                             </div>
@@ -665,7 +701,7 @@ export function ResidentsManagement({ title: _title, description: _description, 
                                   <Tooltip>
                                     <TooltipTrigger asChild>
                                       <div className="flex items-center gap-2 text-muted-foreground/60 hover:text-primary transition-colors cursor-help">
-                                        <Mail className="w-3.5 h-3.5" />
+                                        <Send className="w-3.5 h-3.5" />
                                         <span className="text-xs font-medium truncate max-w-[80px]">{resident.email || '—'}</span>
                                       </div>
                                     </TooltipTrigger>
@@ -693,18 +729,35 @@ export function ResidentsManagement({ title: _title, description: _description, 
                                 </Badge>
                               )}
                             </div>
-                            <Button 
-                              variant="ghost" 
-                              size="sm" 
-                              className="h-9 px-3 rounded-lg text-xs font-bold gap-1.5 hover:bg-primary/5 hover:text-primary transition-all"
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-9 px-3 rounded-lg text-xs font-bold gap-1.5 hover:bg-primary/5 hover:text-primary transition-all cursor-pointer"
                               onClick={() => openModal({
                                 id: `manage-${resident.id}`,
-                                title: `Manage ${resident.name}`,
-                                component: <ResidentFormContent mode="edit" residentName={resident.name} />,
+                                title: isKh ? `គ្រប់គ្រង ${resident.name}` : `Manage ${resident.name}`,
+                                component: (
+                                  <ResidentFormContent
+                                    mode="edit"
+                                    residentName={resident.name}
+                                    resident={{
+                                      id: resident.id,
+                                      fullName: resident.rawName || resident.name,
+                                      phone: resident.phone,
+                                      telegram: resident.email,
+                                      roomId: resident.roomId,
+                                      nationalId: resident.nationalId,
+                                      emergencyContact: resident.emergencyContact,
+                                      nationality: resident.nationality,
+                                      depositUsd: resident.depositUsd,
+                                      leaseEnd: resident.leaseEndDate,
+                                    }}
+                                  />
+                                ),
                                 size: 'lg'
                               })}
                             >
-                              Manage <ChevronRight className="w-3.5 h-3.5" />
+                              {isKh ? 'គ្រប់គ្រង' : 'Manage'} <ChevronRight className="w-3.5 h-3.5" />
                             </Button>
                           </div>
                         </div>
@@ -751,7 +804,7 @@ export function ResidentsManagement({ title: _title, description: _description, 
                                   {language === 'kh' ? `បន្ទប់ ${resident.room}` : `Room ${resident.room}`}
                                 </span>
                                 <p className="text-xs text-muted-foreground">
-                                  {language === 'kh' ? `ជាន់ទី ${resident.floor}` : `Floor ${resident.floor}`}
+                                  E{Math.max(0, (parseInt(resident.floor, 10) || 1) - 1)}
                                 </p>
                               </div>
                             </td>
@@ -771,9 +824,21 @@ export function ResidentsManagement({ title: _title, description: _description, 
                               </div>
                             </td>
                             <td className="py-3 px-4">
-                              <Badge className={cn("text-xs font-semibold border px-2 py-0.5 rounded-md", getStatusColor(resident.status))}>
-                                {resident.status === 'Active' ? (language === 'kh' ? 'សកម្ម' : 'Active') : resident.status}
-                              </Badge>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <Badge className={cn("text-xs font-semibold border px-2 py-0.5 rounded-md", getStatusColor(resident.status))}>
+                                  {resident.status === 'Active' ? (language === 'kh' ? 'សកម្ម' : 'Active') : resident.status}
+                                </Badge>
+                                {resident.leaseStatus === 'expiring_soon' && (
+                                  <Badge className="text-micro font-bold border-none px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-600">
+                                    {isKh ? `ជិតផុត (${resident.leaseDaysToEnd ?? 0}ថ្ងៃ)` : `${resident.leaseDaysToEnd ?? 0}d left`}
+                                  </Badge>
+                                )}
+                                {resident.leaseStatus === 'expired' && (
+                                  <Badge className="text-micro font-bold border-none px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-600">
+                                    {isKh ? 'ផុតកំណត់' : 'Expired'}
+                                  </Badge>
+                                )}
+                              </div>
                             </td>
                             <td className="py-3 px-4">
                               <div className="flex items-center gap-1.5">
@@ -794,11 +859,28 @@ export function ResidentsManagement({ title: _title, description: _description, 
                                 <Button
                                   variant="ghost"
                                   size="sm"
-                                  className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                                  className="h-9 px-2.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
                                   onClick={() => openModal({
                                     id: `list-edit-${resident.id}`,
                                     title: language === 'kh' ? `កែប្រែព័ត៌មានអ្នកជួល: ${resident.name}` : `Edit Resident: ${resident.name}`,
-                                    component: <ResidentFormContent mode="edit" residentName={resident.name} />,
+                                    component: (
+                                      <ResidentFormContent
+                                        mode="edit"
+                                        residentName={resident.name}
+                                        resident={{
+                                          id: resident.id,
+                                          fullName: resident.rawName || resident.name,
+                                          phone: resident.phone,
+                                          telegram: resident.email,
+                                          roomId: resident.roomId,
+                                          nationalId: resident.nationalId,
+                                          emergencyContact: resident.emergencyContact,
+                                          nationality: resident.nationality,
+                                          depositUsd: resident.depositUsd,
+                                          leaseEnd: resident.leaseEndDate,
+                                        }}
+                                      />
+                                    ),
                                     size: 'lg'
                                   })}
                                 >
@@ -808,10 +890,19 @@ export function ResidentsManagement({ title: _title, description: _description, 
                                 <Button
                                   variant="ghost"
                                   size="sm"
-                                  className="h-7 px-2 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                                  className="h-9 px-2.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                                  onClick={() => openRenew(resident)}
+                                >
+                                  <RefreshCw className="size-3.5 mr-1" />
+                                  {isKh ? 'បន្ត' : 'Renew'}
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-9 px-2.5 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                                   onClick={() => handleMoveOut(resident.id, resident.name)}
                                 >
-                                  <Trash2 className="size-3.5 mr-1" />
+                                  <LogOut className="size-3.5 mr-1" />
                                   {language === 'kh' ? 'រើចេញ' : 'Move Out'}
                                 </Button>
                               </div>
@@ -831,8 +922,10 @@ export function ResidentsManagement({ title: _title, description: _description, 
       {/* Pagination: Compact & Clean */}
       {totalPages > 1 && (
         <div className="flex items-center justify-between py-4">
-          <p className="text-micro font-bold text-muted-foreground/40 uppercase tracking-wider">
-            Showing <span className="text-foreground">{(currentPage - 1) * ITEMS_PER_PAGE + 1}—{Math.min(currentPage * ITEMS_PER_PAGE, filteredResidents.length)}</span> of <span className="text-foreground">{filteredResidents.length}</span> residents
+          <p className="text-micro font-bold text-muted-foreground/60 uppercase tracking-wider">
+            {isKh
+              ? `បង្ហាញ ${(currentPage - 1) * ITEMS_PER_PAGE + 1}—${Math.min(currentPage * ITEMS_PER_PAGE, filteredResidents.length)} នៃ ${filteredResidents.length} នាក់`
+              : `Showing ${(currentPage - 1) * ITEMS_PER_PAGE + 1}—${Math.min(currentPage * ITEMS_PER_PAGE, filteredResidents.length)} of ${filteredResidents.length} residents`}
           </p>
           <div className="flex items-center gap-1.5">
             <Button
@@ -897,8 +990,27 @@ export function ResidentsManagement({ title: _title, description: _description, 
 
               <div className="space-y-3 text-xs">
                 <div className="space-y-1">
-                  <label className="font-semibold text-foreground">{isKh ? 'កាលបរិច្ឆេទផុតកំណត់ថ្មី *' : 'New lease end date *'}</label>
-                  <Input type="date" value={renewLeaseEnd} onChange={(e) => setRenewLeaseEnd(e.target.value)} className="h-9 text-xs rounded-xl font-mono" />
+                  <div className="flex items-center justify-between">
+                    <label className="font-semibold text-foreground">{isKh ? 'កាលបរិច្ឆេទផុតកំណត់ថ្មី *' : 'New lease end date *'}</label>
+                    <div className="flex items-center gap-1">
+                      {[6, 12].map((months) => (
+                        <button
+                          key={months}
+                          type="button"
+                          onClick={() => {
+                            const base = renewTenant.leaseEndDate ? new Date(renewTenant.leaseEndDate) : new Date();
+                            if (Number.isNaN(base.getTime())) return;
+                            base.setMonth(base.getMonth() + months);
+                            setRenewLeaseEnd(base.toISOString().slice(0, 10));
+                          }}
+                          className="px-2 py-0.5 rounded bg-muted hover:bg-muted/80 text-[11px] font-medium cursor-pointer"
+                        >
+                          +{months}{isKh ? 'ខែ' : 'm'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <Input type="date" value={renewLeaseEnd} onChange={(e) => setRenewLeaseEnd(e.target.value)} className="h-10 text-xs rounded-xl font-mono" />
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1">

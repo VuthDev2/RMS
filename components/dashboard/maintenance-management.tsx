@@ -318,7 +318,7 @@ export function MaintenanceManagement() {
             name: t.name,
             phone: t.phone,
             telegram: t.telegram || undefined,
-            skill: '',
+            skill: t.notes || t.category,
             category: t.category,
             experienceYears: t.experience_years != null ? Number(t.experience_years) : undefined,
             standardRateUsd: t.standard_rate_usd != null ? Number(t.standard_rate_usd) : undefined,
@@ -1202,7 +1202,7 @@ export function MaintenanceManagement() {
                         <span className="font-mono text-xs">{tech.phone}</span>
                       </a>
                       <a
-                        href={`https://t.me/${tech.telegram || tech.phone.replace(/^0/, '855')}`}
+                        href={`https://t.me/${tech.telegram ? tech.telegram.replace(/^@/, '') : `+${tech.phone.replace(/\s+/g, '').replace(/^0/, '855')}`}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 hover:bg-sky-100 text-xs font-semibold transition-colors cursor-pointer"

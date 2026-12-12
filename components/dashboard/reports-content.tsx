@@ -164,15 +164,16 @@ export function ReportsContent() {
   };
 
   // Compute breakdown percentages from current or aggregated statements
-  const totalRent = statements.reduce((sum, s) => sum + s.rentCollected, 0) || 1;
+  const totalRent = statements.reduce((sum, s) => sum + s.rentCollected, 0);
   const totalElectric = statements.reduce((sum, s) => sum + s.electricityCollected, 0);
   const totalWater = statements.reduce((sum, s) => sum + s.waterCollected, 0);
   const totalGrand = totalRent + totalElectric + totalWater;
+  const estimatedIprtTaxUsd = totalRent * 0.1;
 
   const rentPct = totalGrand > 0 ? Math.round((totalRent / totalGrand) * 100) : 0;
   const electricPct = totalGrand > 0 ? Math.round((totalElectric / totalGrand) * 100) : 0;
   const waterPct = totalGrand > 0 ? Math.round((totalWater / totalGrand) * 100) : 0;
-  const otherPct = Math.max(0, 100 - (rentPct + electricPct + waterPct));
+  const otherPct = totalGrand > 0 ? Math.max(0, 100 - (rentPct + electricPct + waterPct)) : 0;
 
   const electricRateKhr = property?.electricRateKhr || 1000;
   const waterRateKhr = property?.waterRateKhr || 2000;
@@ -223,10 +224,10 @@ export function ReportsContent() {
           <Button
             variant="outline"
             className="h-9 px-4 rounded-xl border-border/80 text-xs font-medium hover:bg-muted/50 gap-1.5"
-            onClick={() => handleExport('Excel (.xlsx)')}
+            onClick={() => handleExport('CSV')}
           >
             <Download className="size-3.5" />
-            {isKh ? 'ទាញយក Excel' : 'Export Excel'}
+            {isKh ? 'ទាញយក CSV' : 'Export CSV'}
           </Button>
           <Button
             className="h-9 px-4 rounded-xl bg-primary hover:bg-primary/95 text-primary-foreground text-xs font-semibold shadow-sm gap-1.5"
@@ -305,8 +306,8 @@ export function ReportsContent() {
                 {isKh ? 'ការបែងចែកចំណូលតាមប្រភពនីមួយៗ' : 'Breakdown by rental fee and utility tariffs'}
               </p>
             </div>
-            <span className="text-xs font-bold text-emerald-600 bg-emerald-500/10 px-2.5 py-1 rounded-lg">
-              {isKh ? '១០០% ប្រមូលតាម ABA KHQR & សាច់ប្រាក់' : '100% via ABA KHQR & Cash'}
+            <span className="text-xs font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-lg font-mono">
+              {isKh ? `ពន្ធជួល 10% (ប៉ាន់ស្មាន): $${estimatedIprtTaxUsd.toFixed(2)}` : `Est. 10% IPRT: $${estimatedIprtTaxUsd.toFixed(2)}`}
             </span>
           </div>
 

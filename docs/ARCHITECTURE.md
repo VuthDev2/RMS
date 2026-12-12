@@ -33,3 +33,4 @@ BONTOB is a Next.js App Router application backed by Neon Postgres and Neon Auth
 
 - Run `npm run check` (`typecheck` + `lint` + `vitest run`) before every commit.
 - Unit tests under `tests/unit/` cover pure domain logic (billing, proration, tariffs, leases, settlement, PayWay parsing, portal tokens, and constant-time secret comparison).
+

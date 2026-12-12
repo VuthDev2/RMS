@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { currentBillingMonth } from '@/lib/billing';
 import { DollarSign, CheckCircle2, Clock, Search, CreditCard, QrCode, Send, Copy, Check, AlertCircle, Receipt, Wallet, RefreshCcw, PlusCircle, FileCheck2, Printer, Users } from 'lucide-react';
 import { Card } from '@/components/ui/card';
@@ -21,6 +21,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { useLanguage } from '@/contexts/language-context';
+import { useConfirm } from '@/contexts/confirm-context';
 
 export interface InvoiceRecord {
   id: string;
@@ -107,7 +108,9 @@ interface InvoiceApiRow {
 
 export function FinanceContent() {
   const { t, language } = useLanguage();
+  const confirm = useConfirm();
   const isKh = language === 'kh';
+  const [selectedMonth, setSelectedMonth] = useState<string>(currentBillingMonth());
   const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
   const [property, setProperty] = useState<FinanceProperty | null>(null);
   const [portalLinks, setPortalLinks] = useState<Record<string, string>>({});
@@ -122,8 +125,10 @@ export function FinanceContent() {
   const [applyingLateFees, setApplyingLateFees] = useState(false);
   
   // Payment recording form state
+  const [paymentCurrency, setPaymentCurrency] = useState<'USD' | 'KHR'>('USD');
   const [paymentAmountUsd, setPaymentAmountUsd] = useState<string>('');
-  const [paymentMethod, setPaymentMethod] = useState<'ABA KHQR' | 'Cash' | 'Wing'>('ABA KHQR');
+  const [paymentAmountKhr, setPaymentAmountKhr] = useState<string>('');
+  const [paymentMethod, setPaymentMethod] = useState<string>('ABA KHQR');
   const [paymentNotes, setPaymentNotes] = useState<string>('');
   const [submittingPayment, setSubmittingPayment] = useState(false);
 
@@ -136,8 +141,9 @@ export function FinanceContent() {
   const [copiedMasterText, setCopiedMasterText] = useState(false);
   const [copiedSingleRoom, setCopiedSingleRoom] = useState<string | null>(null);
 
-  const fetchInvoices = () => {
-    fetch(`/api/invoices?month=${currentBillingMonth()}`)
+  const fetchInvoices = useCallback((monthOverride?: string) => {
+    const targetMonth = monthOverride || selectedMonth;
+    fetch(`/api/invoices?month=${targetMonth}`)
       .then(res => res.json())
       .then(data => {
         if (data.success && Array.isArray(data.invoices)) {
@@ -163,7 +169,7 @@ export function FinanceContent() {
             return {
               id: inv.id,
               roomId: inv.room_id ?? '',
-              room: inv.room_number.replace(/\D/g, '') || inv.room_number,
+              room: inv.room_number.replace(/^(room|បន្ទប់)\s*/i, '').trim() || inv.room_number,
               tenantName: inv.tenant_name,
               tenantPhone: inv.tenant_phone,
               rentAmount: parseFloat(inv.room_rent_usd),
@@ -199,11 +205,11 @@ export function FinanceContent() {
       })
       .catch(console.error)
       .finally(() => setLoading(false));
-  };
+  }, [selectedMonth]);
 
   useEffect(() => {
     fetchInvoices();
-  }, []);
+  }, [fetchInvoices]);
 
   // The receipt shows the ledger behind the invoice, not just a balance.
   // Closing the receipt drops its ledger during render instead of in an effect.
@@ -273,16 +279,20 @@ export function FinanceContent() {
       const res = await fetch('/api/invoices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ month: currentBillingMonth() }),
+        body: JSON.stringify({ month: selectedMonth }),
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
         setLoading(true);
-        fetchInvoices();
+        fetchInvoices(selectedMonth);
         window.dispatchEvent(new Event('invoice-updated'));
+        toast.success(isKh ? 'បានបង្កើតវិក្កយបត្ររួចរាល់' : 'Invoices generated');
+      } else {
+        toast.error(data.error || (isKh ? 'មិនអាចបង្កើតវិក្កយបត្របានទេ' : 'Failed to generate invoices'));
       }
     } catch (err) {
       console.error(err);
+      toast.error(isKh ? 'មានបញ្ហាក្នុងការភ្ជាប់ម៉ាស៊ីនមេ' : 'Network error generating invoices');
     } finally {
       setGenerating(false);
     }
@@ -290,7 +300,10 @@ export function FinanceContent() {
 
   const openPaymentModal = (inv: InvoiceRecord) => {
     setPaymentModalInvoice(inv);
-    setPaymentAmountUsd(inv.balanceUsd > 0 ? inv.balanceUsd.toString() : inv.totalUsd.toString());
+    setPaymentCurrency('USD');
+    const balUsd = inv.balanceUsd > 0 ? inv.balanceUsd : inv.totalUsd;
+    setPaymentAmountUsd(balUsd.toString());
+    setPaymentAmountKhr(String(Math.round((balUsd * exchangeRate) / 100) * 100));
     setPaymentMethod(inv.paymentMethod === 'Pending' ? 'ABA KHQR' : inv.paymentMethod);
     setPaymentNotes(inv.notes || '');
   };
@@ -300,9 +313,14 @@ export function FinanceContent() {
     if (!paymentModalInvoice) return;
     setSubmittingPayment(true);
 
-    const paidVal = parseFloat(paymentAmountUsd) || 0;
-    const isFull = paidVal >= paymentModalInvoice.totalUsd;
-    const status = isFull ? 'paid' : (paidVal > 0 ? 'partial' : 'pending');
+    const paidValUsd =
+      paymentCurrency === 'KHR'
+        ? (parseFloat(paymentAmountKhr) || 0) / exchangeRate
+        : parseFloat(paymentAmountUsd) || 0;
+    const paidValKhr =
+      paymentCurrency === 'KHR' ? Math.round(parseFloat(paymentAmountKhr) || 0) : undefined;
+    const isFull = paidValUsd >= paymentModalInvoice.balanceUsd - 0.01;
+    const status = isFull ? 'paid' : paidValUsd > 0 ? 'partial' : 'pending';
 
     try {
       const res = await fetch(`/api/invoices/${paymentModalInvoice.id}`, {
@@ -310,7 +328,8 @@ export function FinanceContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           status,
-          paidAmountUsd: paidVal,
+          paidAmountUsd: paymentCurrency === 'USD' ? paidValUsd : undefined,
+          paidAmountKhr: paidValKhr,
           paymentMethod,
           notes: paymentNotes,
         }),
@@ -340,13 +359,16 @@ export function FinanceContent() {
   };
 
   const handleVoidPayment = async (paymentId: string, receiptNumber: string) => {
-    if (!window.confirm(
-      isKh
-        ? `បោះបង់បង្កាន់ដៃ ${receiptNumber}? ប្រាក់នឹងត្រូវដកចេញពីវិក្កយបត្រ ប៉ុន្តែប្រវត្តិនៅរក្សា។`
-        : `Void receipt ${receiptNumber}? The amount is removed from the invoice but the record stays.`
-    )) {
-      return;
-    }
+    const ok = await confirm({
+      title: isKh ? `បោះបង់បង្កាន់ដៃ ${receiptNumber}?` : `Void receipt ${receiptNumber}?`,
+      message: isKh
+        ? 'ប្រាក់នឹងត្រូវដកចញពីវិក្កយបត្រ ប៉ុន្តែប្រវត្តិនៅរក្សាទុក។'
+        : 'The amount is removed from the invoice, while the audit record stays.',
+      confirmLabel: isKh ? 'បោះបង់បង្កាន់ដៃ' : 'Void receipt',
+      cancelLabel: isKh ? 'រក្សាទុក' : 'Keep',
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`/api/payments/${paymentId}/void`, {
         method: 'POST',
@@ -611,7 +633,18 @@ Thank you!`;
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            type="month"
+            value={selectedMonth}
+            onChange={(e) => {
+              const nextMonth = e.target.value;
+              setSelectedMonth(nextMonth);
+              setLoading(true);
+              fetchInvoices(nextMonth);
+            }}
+            className="h-9 w-36 rounded-lg border-border bg-background text-xs font-mono"
+          />
           {pendingInvoices.length > 0 && (
             <Button
               variant="outline"
@@ -662,7 +695,7 @@ Thank you!`;
             variant="ghost"
             size="sm"
             className="h-9 px-2.5 rounded-lg text-xs text-muted-foreground hover:text-foreground gap-1"
-            onClick={fetchInvoices}
+            onClick={() => fetchInvoices()}
           >
             <RefreshCcw className="size-3.5" />
             {t.refresh}
@@ -1048,31 +1081,63 @@ Thank you!`;
 
               {/* Payment Amount Input */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-                  <span>{isKh ? 'ចំនួនប្រាក់បង់ជាក់ស្ដែង (Amount Paid USD):' : 'Actual Payment (USD):'}</span>
-                  <span className="text-xs text-muted-foreground font-mono">
-                    ~ {Math.round((parseFloat(paymentAmountUsd) || 0) * exchangeRate).toLocaleString()} ៛
-                  </span>
-                </label>
-                <div className="relative">
-                  <DollarSign className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    max={paymentModalInvoice.balanceUsd}
-                    value={paymentAmountUsd}
-                    onChange={(e) => setPaymentAmountUsd(e.target.value)}
-                    className="pl-9 h-10 font-mono text-sm rounded-xl font-bold"
-                    placeholder="0.00"
-                    required
-                  />
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-semibold text-foreground">
+                    {isKh ? 'ចំនួនប្រាក់បង់ជាក់ស្ដែង:' : 'Payment Amount:'}
+                  </label>
+                  <div className="flex items-center rounded-lg border border-border bg-muted/40 p-0.5 text-[11px] font-semibold">
+                    {(['USD', 'KHR'] as const).map((curr) => (
+                      <button
+                        key={curr}
+                        type="button"
+                        onClick={() => setPaymentCurrency(curr)}
+                        className={cn(
+                          'px-2 py-0.5 rounded-md transition-colors cursor-pointer',
+                          paymentCurrency === curr
+                            ? 'bg-background text-foreground shadow-2xs'
+                            : 'text-muted-foreground hover:text-foreground'
+                        )}
+                      >
+                        {curr === 'USD' ? '$ USD' : '៛ KHR'}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                {parseFloat(paymentAmountUsd) < paymentModalInvoice.balanceUsd && parseFloat(paymentAmountUsd) > 0 && (
-                  <p className="text-xs text-amber-600 font-mono">
-                    ⚠️ {isKh ? `បង់ខ្លះ៖ នៅខ្វះ $${Math.max(0, paymentModalInvoice.balanceUsd - parseFloat(paymentAmountUsd)).toFixed(2)}` : `Partial payment: Remaining balance is $${Math.max(0, paymentModalInvoice.balanceUsd - parseFloat(paymentAmountUsd)).toFixed(2)}`}
-                  </p>
+                {paymentCurrency === 'USD' ? (
+                  <div className="relative">
+                    <DollarSign className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max={paymentModalInvoice.balanceUsd}
+                      value={paymentAmountUsd}
+                      onChange={(e) => setPaymentAmountUsd(e.target.value)}
+                      className="pl-9 h-10 font-mono text-sm rounded-xl font-bold"
+                      placeholder="0.00"
+                      required
+                    />
+                  </div>
+                ) : (
+                  <div className="relative">
+                    <span className="text-sm font-bold absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">៛</span>
+                    <Input
+                      type="number"
+                      step="100"
+                      min="0"
+                      value={paymentAmountKhr}
+                      onChange={(e) => setPaymentAmountKhr(e.target.value)}
+                      className="pl-8 h-10 font-mono text-sm rounded-xl font-bold"
+                      placeholder="0"
+                      required
+                    />
+                  </div>
                 )}
+                <p className="text-[11px] text-muted-foreground font-mono">
+                  {paymentCurrency === 'USD'
+                    ? `≈ ${Math.round((parseFloat(paymentAmountUsd) || 0) * exchangeRate).toLocaleString()} ៛`
+                    : `≈ $${((parseFloat(paymentAmountKhr) || 0) / exchangeRate).toFixed(2)} USD`}
+                </p>
               </div>
 
               {/* Payment Method Selector */}
@@ -1080,8 +1145,8 @@ Thank you!`;
                 <label className="text-xs font-semibold text-foreground">
                   {isKh ? 'វិធីសាស្ត្រទូទាត់ (Payment Method):' : 'Payment Method:'}
                 </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['ABA KHQR', 'Cash', 'Wing'] as const).map((method) => (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {(['ABA KHQR', 'ACLEDA', 'Wing', 'Cash'] as const).map((method) => (
                     <button
                       type="button"
                       key={method}

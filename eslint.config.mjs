@@ -31,7 +31,6 @@ const eslintConfig = [
       ".next/**",
       ".next-verify/**",
       ".next-qa/**",
-      ".github/modernize/**",
       "out/**",
       "build/**",
       "next-env.d.ts",
