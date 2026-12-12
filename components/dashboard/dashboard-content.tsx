@@ -5,7 +5,6 @@ import Link from 'next/link';
 
 import { useLanguage } from '@/contexts/language-context';
 import { currentBillingMonth } from '@/lib/billing';
-import { StepGuide } from './help-tip';
 import type {
   DashboardInvoice,
   DashboardRoom,
@@ -375,46 +374,7 @@ export function DashboardContent({
           />
         </div>
 
-        <StepGuide
-          title={isKh ? 'ការងារប្រចាំខែ (៤ ជំហាន)' : 'Monthly Workflow'}
-          allDoneText={isKh ? 'កិច្ចការប្រចាំខែទាំងអស់បានបញ្ចប់រួចរាល់!' : 'All monthly billing & collection steps are complete!'}
-          steps={[
-            {
-              key: 'tenants',
-              title: isKh ? 'បន្ទប់ និងអ្នកជួល' : 'Rooms & Tenants',
-              hint: isKh ? 'ចុះឈ្មោះអ្នកជួល និងប្រាក់កក់' : 'Register tenants & deposits',
-              href: '/dashboard/residents',
-              state: occupiedUnits > 0 ? 'done' : 'active',
-              cta: isKh ? 'បន្ថែម' : 'Open',
-            },
-            {
-              key: 'meters',
-              title: isKh ? 'កត់ត្រាកុងទ័រ' : 'Record Meters',
-              hint: isKh ? 'បញ្ចូលលេខភ្លើង-ទឹកប្រចាំខែ' : 'Enter electric & water dials',
-              href: '/dashboard/meters',
-              state: totalBilled > 0 ? 'done' : occupiedUnits > 0 ? 'active' : 'todo',
-              cta: isKh ? 'កត់ត្រា' : 'Record',
-            },
-            {
-              key: 'invoices',
-              title: isKh ? 'ចេញវិក្កយបត្រ' : 'Issue Invoices',
-              hint: isKh ? 'ផ្ញើវិក្កយបត្រ និងតំណផតថល' : 'Generate & share bills',
-              href: '/dashboard/payments',
-              state: totalBilled > 0 ? 'done' : 'todo',
-              cta: isKh ? 'មើល' : 'View',
-            },
-            {
-              key: 'collect',
-              title: isKh ? 'ប្រមូលប្រាក់' : 'Collect Rent',
-              hint: isKh ? 'ABA KHQR / ACLEDA / សាច់ប្រាក់' : 'ABA KHQR, ACLEDA, or Cash',
-              href: '/dashboard/payments',
-              state: totalBilled > 0 && unpaidCount === 0 ? 'done' : totalBilled > 0 ? 'active' : 'todo',
-              cta: isKh ? 'ប្រមូល' : 'Collect',
-            },
-          ]}
-        />
-
-        {/* Things that need a decision today */}
+        {/* Actionable items */}
         {(unpaidCount > 0 || pendingRepairs > 0) && (
           <div className="grid gap-3 md:grid-cols-2">
             {unpaidCount > 0 && (
@@ -476,58 +436,6 @@ export function DashboardContent({
             )}
           </div>
         )}
-
-        {/* Monthly workflow shortcuts */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {[
-            {
-              href: '/dashboard/meters',
-              label: t.dash_quick_meters_title,
-              icon: Zap,
-              iconClassName: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-            },
-            {
-              href: '/dashboard/rooms',
-              label: t.dash_quick_rooms_title,
-              icon: Home,
-              iconClassName: 'bg-primary/10 text-primary',
-            },
-            {
-              href: '/dashboard/residents',
-              label: t.dash_quick_tenants_title,
-              icon: Users,
-              iconClassName: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
-            },
-            {
-              href: '/dashboard/payments',
-              label: t.dash_quick_payments_title,
-              icon: Receipt,
-              iconClassName: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-            },
-          ].map((action) => (
-            <Link
-              key={action.href}
-              href={action.href}
-              className="group flex items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 shadow-2xs transition-colors hover:border-primary/40 hover:bg-muted/30"
-            >
-              <span
-                className={cn(
-                  'flex size-7 shrink-0 items-center justify-center rounded-lg',
-                  action.iconClassName
-                )}
-              >
-                <action.icon className="size-3.5" aria-hidden />
-              </span>
-              <span className="min-w-0 flex-1 line-clamp-2 text-xs font-semibold leading-snug text-foreground">
-                {action.label}
-              </span>
-              <ChevronRight
-                className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-                aria-hidden
-              />
-            </Link>
-          ))}
-        </div>
 
         {/* Units and money */}
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
